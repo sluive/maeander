@@ -1,0 +1,31 @@
+{
+  "name": "maeander",
+  "productName": "maeander",
+  "version": "1.0.0",
+  "description": "Molecular geometry workbench: angles, planes, overlays, chirality",
+  "author": "lmoor (sluive)",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64",
+    "portable": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "de.maeander.workbench",
+    "productName": "maeander",
+    "files": ["main.js", "preload.js", "index.html", "build/icon.png"],
+    "directories": {"output": "dist"},
+    "win": {"target": ["nsis"], "icon": "build/icon.png", "signAndEditExecutable": false},
+    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "shortcutName": "mæander"},
+    "fileAssociations": [
+      {"ext": "cif", "name": "CIF structure", "role": "Viewer"},
+      {"ext": "xyz", "name": "XYZ structure", "role": "Viewer"}
+    ]
+  }
+}

@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mæander</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet lab instrument; the molecules are the subject, the chrome stays out of the way
+   IDEA: a GaussView/Mercury-style molecule window with a measurement and comparison bench beside it
+   PICTURE: the live 3D viewer, filling most of the screen
+   COLOUR and TYPE: black or white viewer, graphite panel ink, one teal accent; IBM Plex Sans
+   LAYOUT: viewer left, collapsible tool panel right; stacked below 860px */
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f6,#14171c);--card:light-dark(#fff,#1c2027);--ink:light-dark(#1b1f24,#e6e8eb);--mute:light-dark(#5d6670,#9aa3ad);--line:light-dark(#dde1e6,#2c323b);--acc:light-dark(#0b7f86,#3cc4cc);--accbg:light-dark(#e3f4f5,#163638)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:18px;font-weight:600;margin:0 12px 0 0;white-space:nowrap}
+button,select,input[type=number]{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;min-height:34px;padding:3px 9px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+input[type=range]{accent-color:var(--acc);width:100%}
+input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:5px;background:none}
+.app{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
+.view{position:relative;min-height:420px;overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.status{position:absolute;left:10px;bottom:10px;font-size:13px;color:#cfd6de;background:rgba(10,14,20,.72);padding:6px 10px;border-radius:6px;pointer-events:none;max-width:calc(100% - 20px)}
+.hint{position:absolute;right:10px;top:10px;font-size:12px;color:#aab3bd;background:rgba(10,14,20,.6);padding:4px 8px;border-radius:6px;pointer-events:none;max-width:60%}
+.drop{position:absolute;inset:0;display:none;place-items:center;background:rgba(11,127,134,.35);color:#fff;font-size:20px;font-weight:600}
+.view.dragging .drop{display:grid}
+aside{border-left:1px solid var(--line);overflow-y:auto;background:var(--bg)}
+details{border-bottom:1px solid var(--line)}
+summary{padding:11px 14px;font-size:14px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"▸";color:var(--mute)}details[open]>summary::after{content:"▾"}
+summary small{font-weight:400;color:var(--mute);font-size:13px;margin-left:auto}
+.sec{padding:0 14px 12px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid button{padding:3px 5px;font-size:13px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.form{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:6px 10px;align-items:center;font-size:13px}
+.form>span{color:var(--mute)}
+.form select,.sec select{min-height:30px;font-size:13px;padding:2px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;min-height:28px;align-items:center}
+.chip{background:var(--accbg);color:var(--acc);border-radius:12px;padding:2px 9px;font-size:13px;font-weight:500}
+.empty{color:var(--mute);font-size:13px}
+.fld{display:flex;gap:6px;align-items:center;margin:8px 0 6px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.fld select{flex:1}
+.row{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
+.row.act{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.row .top{display:flex;align-items:baseline;gap:8px}
+.row .def{font-size:13px;color:var(--mute);flex:1;overflow-wrap:anywhere}
+.row output{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.row .acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}
+.row .acts button,.row .acts select{min-height:28px;font-size:12.5px;padding:2px 7px}
+.row .note{font-size:12.5px;color:var(--mute);margin-top:3px}
+.row .arcr{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--mute);margin-top:4px}
+.tag{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:5px;font-weight:600;font-size:13px;color:#fff;padding:0 4px}
+.sw{width:12px;height:12px;border-radius:3px;flex:none;align-self:center}
+.rot{display:flex;gap:6px;align-items:center;margin-top:6px}
+.rot input[type=number]{width:76px;min-height:30px}
+label.ck{display:flex;gap:5px;align-items:center;font-size:13px}
+.res{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+.res b{font-variant-numeric:tabular-nums}
+.tbl{overflow-x:auto;margin-top:8px}
+.tbl table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.tbl th:first-child,.tbl td:first-child{text-align:left;white-space:normal}
+.tbl th{font-weight:600;color:var(--mute)}
+.clk tbody tr{cursor:pointer}.clk tbody tr:hover td{background:var(--accbg)}
+.clk tr.on td:first-child{color:var(--acc);font-weight:600}.clk tr.act td{background:var(--accbg)}
+.clk tr.adj{cursor:default}.clk tr.adj td{text-align:left;background:var(--accbg)}
+.db{position:relative;height:10px;border-radius:3px;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat}
+.db span{position:absolute;top:1px;bottom:1px;border-radius:2px}
+.hb{position:relative;height:16px;background:var(--bg);border-radius:3px;overflow:hidden}
+.hb span{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+.hb em{position:relative;font-style:normal;font-size:11.5px;padding-left:4px;color:var(--ink)}
+.atoms td,.atoms th{text-align:left}
+.bdg{color:#fff;border-radius:9px;padding:0 6px;font-size:11.5px;white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;z-index:5;padding:16px}
+.modal.on{display:grid}
+.modal>div{background:var(--card);border-radius:10px;padding:16px;width:min(640px,100%)}
+.modal textarea{width:100%;height:300px;font:12px/1.35 ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+.sp{flex:1}
+.small{font-size:12.5px;color:var(--mute);margin:6px 0 0}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px;background:var(--card)}
+#vbar{display:none;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+#vbar select,#vbar button{min-height:30px;font-size:13px;padding:2px 6px}
+#vTitle{font-weight:600;margin-right:6px}
+html[data-viewer] aside{display:none}
+html[data-viewer] .app{grid-template-columns:minmax(0,1fr)}
+html[data-viewer] header>*:not(#vbar):not(#bFit):not(#bImg):not(#bSave){display:none}
+html[data-viewer] #vbar{display:flex;flex:1 1 100%;order:-1}
+@media(max-width:600px){.hint{display:none}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.view{height:62vh}aside{border-left:0}body{height:auto}}
+
+/* ---- interface v2: dock, glass panels, overview ---- */
+:root{--glass:light-dark(rgba(248,249,251,.76),rgba(22,26,32,.7));--gline:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.1))}
+html,body{height:100%}body{overflow:hidden;display:block}
+.view{position:fixed;inset:0;min-height:0;height:auto;transition:transform .45s cubic-bezier(.2,.8,.2,1),filter .45s}
+body.ov .view{transform:scale(.94);filter:blur(5px) brightness(.5)}
+.glass{background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);border:1px solid var(--gline);box-shadow:0 18px 50px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.14);border-radius:14px}
+header.top{position:fixed;top:10px;left:76px;right:12px;z-index:30;padding:7px 10px;border-bottom:1px solid var(--gline)}
+header.top button,header.top select{min-height:32px;background:transparent}
+header.top kbd{font-size:11px}
+.dock{position:fixed;left:10px;top:10px;bottom:10px;width:56px;z-index:31;display:flex;flex-direction:column;gap:3px;padding:8px 6px;align-items:center;overflow-y:auto;scrollbar-width:none}
+.dock button{width:42px;height:42px;min-height:0;padding:0;border-radius:11px;display:grid;place-items:center;background:transparent;border:1px solid transparent;color:var(--ink);transition:transform .16s,background .16s;flex:none}
+.dock button:focus-visible{outline:1px solid var(--acc);outline-offset:-2px;background:var(--accbg)}
+.dock button:hover{transform:scale(1.14);background:var(--accbg)}
+.dock button.on{background:var(--acc);color:#fff}
+svg{flex:none}.dock svg,.cat h2 svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cat h2 svg{width:18px;height:18px;color:var(--acc)}
+#panels .cat{position:fixed;top:68px;right:12px;width:min(410px,calc(100vw - 92px));max-height:calc(100vh - 80px);overflow:auto;z-index:20;opacity:0;visibility:hidden;pointer-events:none;
+  transform:perspective(1400px) translateZ(-180px) rotateY(-8deg) scale(.95);transform-origin:right top;transition:opacity .25s,transform .4s cubic-bezier(.2,.8,.2,1),visibility 0s .4s}
+#panels .cat.open{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition:opacity .25s,transform .4s cubic-bezier(.2,.8,.2,1)}
+.cat>h2{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;margin:0;padding:11px 12px 9px 14px;font-size:15px;font-weight:600;background:var(--glass);backdrop-filter:blur(20px);border-radius:14px 14px 0 0}
+.cat>h2 .ttl{display:flex;gap:8px;align-items:center;flex:1}
+.cat>h2 small{font-weight:400;color:var(--mute);font-size:12.5px}
+.cat>h2 .x{min-height:28px;width:28px;padding:0;border-radius:8px;background:transparent;font-size:18px;line-height:1}
+.cat .sec{padding:4px 14px 14px}
+body.ov #panels{position:fixed;inset:66px 14px 14px 78px;z-index:25;overflow:hidden}
+body.ov #ovInner{column-gap:14px;transform-origin:top left}
+body.ov #panels .cat{position:relative;top:auto;right:auto;width:auto;max-height:none;overflow:visible;display:block;break-inside:avoid;margin:0 0 14px;opacity:1;visibility:visible;pointer-events:auto;transform:none;
+  animation:fly .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*28ms)}
+body.ov #panels .cat>h2{cursor:zoom-in;position:relative}
+body.ov #meas,body.ov #cmpTbl,body.ov #atomTbl,body.ov #chirList,body.ov #structs,body.ov #planes,body.ov #mePairs{max-height:230px;overflow:auto}
+body.ov #panels .cat>h2 .x{display:none}
+@keyframes fly{from{opacity:0;transform:perspective(1400px) translateZ(-320px) scale(.84)}to{opacity:1;transform:none}}
+#palette{position:fixed;top:64px;left:50%;width:min(600px,calc(100vw - 24px));z-index:40;padding:8px;opacity:0;visibility:hidden;transform:translate(-50%,-8px) scale(.98);transition:opacity .2s,transform .2s,visibility 0s .2s}
+#palette.on{transition:opacity .2s,transform .2s,visibility 0s}
+#palette.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#pq{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+#pres{list-style:none;margin:6px 0 0;padding:0;max-height:min(60vh,460px);overflow:auto}
+#pres li{padding:7px 10px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+#pres li.sel,#pres li:hover{background:var(--accbg)}
+#pres li small{color:var(--mute);margin-left:auto;white-space:nowrap}
+.pulse{animation:pulse 1.4s ease 2}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 transparent}40%{box-shadow:0 0 0 4px var(--acc)}}
+.status{left:78px}.hint{top:auto;bottom:10px;right:12px}
+.seg{display:flex;gap:0;margin:8px 0 4px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;min-height:32px;font-size:13px}
+.seg button.on{background:var(--acc);color:#fff}
+@media(max-width:700px){.dock{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:56px;flex-direction:row;overflow-x:auto}
+  header.top{left:8px;right:8px}#panels .cat{top:auto;bottom:72px;left:8px;right:8px;width:auto;max-height:58vh;transform-origin:center bottom}
+  body.ov #panels{inset:60px 8px 72px 8px}.status{left:8px;bottom:72px}}
+html[data-viewer] .dock,html[data-viewer] #panels,html[data-viewer] #bSearch,html[data-viewer] #bOv{display:none}
+html[data-viewer] header.top{left:12px}
+
+/* ---- theme "mæander": dark, purist, gold line on black ---- */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#07080a;--card:#0f1114;--ink:#e9e4d8;--mute:#8d877a;--line:#27241e;--acc:#d9a441;--accbg:rgba(217,164,65,.13);--glass:rgba(9,10,12,.74);--gline:rgba(217,164,65,.2)}
+body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif}
+.glass{border-radius:4px;box-shadow:0 18px 60px rgba(0,0,0,.6),inset 0 1px 0 rgba(217,164,65,.07)}
+button,select,input[type=number]{border-radius:2px}
+button.pri,.dock button.on,.seg button.on{background:var(--acc);color:#0b0b0c;border-color:var(--acc)}
+h1{font-weight:300;letter-spacing:.34em;text-transform:lowercase;font-size:15px;color:var(--acc)}
+#wn{font:italic 400 22px Georgia,"Times New Roman",serif;color:var(--acc);margin:0 4px 0 -4px;min-width:18px;text-align:center}
+#dragScene{cursor:grab;color:var(--mute);padding:2px 6px;border:1px dashed var(--line);border-radius:2px;user-select:none}
+#dragScene:hover{color:var(--acc);border-color:var(--acc)}
+.gl{font:italic 400 19px Georgia,"Times New Roman",serif;line-height:1;letter-spacing:0}
+.cat h2 .gl{color:var(--acc);font-size:17px;min-width:20px;text-align:center}
+.dock{border-radius:4px}.dock button{border-radius:2px}
+.cat>h2{border-radius:4px 4px 0 0}
+header.top::after,.cat>h2::after{content:"";position:absolute;left:12px;right:12px;height:10px;pointer-events:none;opacity:.38;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='10'%3E%3Cpath d='M0 9H4V1H18V7H9V4H13M18 9H24' fill='none' stroke='%23d9a441' stroke-width='1'/%3E%3C/svg%3E") repeat-x}
+header.top::after{bottom:-14px}
+.cat>h2::after{bottom:-3px;opacity:.22}
+.cat .sec{padding-top:12px}
+.row{border-radius:3px}.chip{border-radius:2px}.row[draggable=true]{cursor:grab}
+#pq,.modal>div,.modal textarea{border-radius:3px}
+.status{background:rgba(5,5,6,.78);color:#cfc8b8;border-left:2px solid var(--acc);border-radius:0}
+.hint{background:none;color:#6f6a5f}
+.hostonly{display:none}html[data-host] .hostonly{display:initial}
+html[data-viewer] #wn,html[data-viewer] #dragScene{display:none}
+header.top .pri{background:transparent;color:var(--acc);border-color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="view" id="view">
+    <canvas id="cv"></canvas>
+    <div class="hint">drag: rotate · shift/right-drag: pan · wheel: zoom · click: pick · drag a value label to move it</div>
+    <div class="status" id="status"></div>
+    <div class="drop">Drop a file · hold Shift to add it as another structure</div>
+</div>
+<header class="top glass">
+  <h1>mæander</h1><span id="wn" title="this window">α</span><span id="dragScene" draggable="true" title="drag the whole scene into another window">⠿</span>
+  <button class="pri" id="bOpen" title="replace everything with this file">Open…</button>
+  <button id="bAdd" title="load another structure next to the current ones">Add structure…</button>
+  <input type="file" id="file" accept=".cif,.log,.out,.gjf,.com,.xyz,.txt" hidden>
+  <button id="bPaste">Paste text</button>
+  <select id="bDemo" aria-label="Load demo"><option value="">Demo…</option><option value="pt">Pt complex</option><option value="fc">Ferrocene CIF (ellipsoids)</option><option value="cmp">Compare: two Pt geometries</option><option value="sub">Compare: Pt→Pd, Cl→OH (substitution)</option><option value="chir">Chirality: P-stereogenic phosphine oxide</option><option value="fcp">Chirality: planar-chiral ferrocene</option><option value="binol">Chirality: axial (BINOL)</option></select>
+  <span class="sp"></span>
+  <button id="bSearch" title="search all options (Ctrl/⌘ K)">⌕ Search <kbd>⌘K</kbd></button>
+  <button id="bOv" title="show all panels at once (Ctrl/⌘ ↑ or F3)">⊞ All options</button>
+  <button id="bFit">Reset view</button>
+  <button id="bImg">Copy image</button>
+  <button id="bSave" class="needdl">Save PNG</button>
+  <div id="vbar"><span id="vTitle"></span><select data-st="labels" aria-label="labels"><option value="all">Labels: all</option><option value="nonH">Labels: no H</option><option value="hetero">Labels: heteroatoms</option><option value="none">Labels: none</option></select><select data-st="hideH" aria-label="hydrogens"><option value="none">H: show</option><option value="CH">H: hide C–H</option><option value="all">H: hide all</option></select><select data-st="style" aria-label="style"><option value="bs">Ball &amp; stick</option><option value="tube">Tubes</option><option value="wire">Wireframe</option><option value="space">Spacefill</option><option value="ell">Ellipsoids</option></select><select data-st="bg" aria-label="background"><option value="dark">Black</option><option value="white">White</option></select><label class="ck"><input type="checkbox" data-st="showMeas" checked> values</label><select data-st="click" aria-label="click action"><option value="label">Click: label on/off</option><option value="hide">Click: hide atom</option></select><button id="vReset">Show all</button><span id="vStructs" style="display:flex;gap:10px;flex-wrap:wrap"></span></div>
+</header>
+<nav class="dock glass" aria-label="panels"><button data-open="structs" title="Structures" aria-label="Structures"><svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 17l8 4 8-4"/></svg></button><button data-open="select" title="Selection" aria-label="Selection"><svg viewBox="0 0 24 24"><path d="M5 3l13 8-6 1-3 6z"/></svg></button><button data-open="overlay" title="Overlay" aria-label="Overlay"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg></button><button data-open="map" title="Atom mapping" aria-label="Atom mapping"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M7.2 6h9.6M7.2 18h9.6M7 7.5l10 9"/></svg></button><button data-open="compare" title="Comparison" aria-label="Comparison"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button><button data-open="chir" title="Chirality" aria-label="Chirality"><svg viewBox="0 0 24 24"><path d="M7 4c-3 3-3 13 0 16M17 4c3 3 3 13 0 16"/><path d="M12 4v16"/></svg></button><button data-open="build" title="Build" aria-label="Build"><svg viewBox="0 0 24 24"><path d="M3 17l9-12 9 12z"/><circle cx="12" cy="13" r="1.6"/></svg></button><button data-open="measure" title="Measure" aria-label="Measure"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 20h9M4 20v-9"/><path d="M4 14a6 6 0 0 1 6 6"/></svg></button><button data-open="planes" title="Planes" aria-label="Planes"><svg viewBox="0 0 24 24"><path d="M3 15l8-6 10 2-8 6z"/></svg></button><button data-open="meas" title="Measurements" aria-label="Measurements"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button><button data-open="display" title="Display" aria-label="Display"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="9.5" r="2.4"/></svg></button><button data-open="view" title="View & orientation" aria-label="View & orientation"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button data-open="cif" title="Structure & CIF" aria-label="Structure & CIF"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg></button><button data-open="export" title="Export" aria-label="Export"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M4 15v5h16v-5"/></svg></button><button data-open="win" title="Windows" aria-label="Windows"></button></nav>
+<div id="panels"><div id="ovInner">
+<section class="cat glass" data-cat="structs" style="--i:0"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M4 7l8-4 8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 17l8 4 8-4"/></svg>Structures</span><small id="nSt"></small><button class="x" aria-label="close Structures">×</button></h2><div class="sec">
+      <div id="structs"></div>
+      <div class="fld">Arrange <select id="arr" data-st="arrange"><option value="overlay">Overlay (same space)</option><option value="side">Side by side</option></select><label class="ck"><input type="checkbox" data-st="legend" checked> legend</label></div>
+      <div class="fld"><label class="ck"><input type="checkbox" data-st="indep" checked> side by side: drag rotates only the molecule under the cursor</label><button id="bAlignV" style="min-height:28px;font-size:12.5px">Re-align views</button></div>
+    </div></section>
+<section class="cat glass" data-cat="select" style="--i:1"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M5 3l13 8-6 1-3 6z"/></svg>Selection</span><small id="selN"></small><button class="x" aria-label="close Selection">×</button></h2><div class="sec">
+      <div class="chips" id="sel"></div>
+      <div class="grid" style="margin-top:8px"><button id="bClr">Clear</button><button id="bHide">Hide picked</button><button id="bShow">Show all</button>
+        <button id="bOnly" title="hide everything except the picked atoms (in their structures)">Only picked</button><button id="bOnlyN" title="picked atoms plus their bonded neighbours, e.g. a coordination sphere">Picked + nbrs</button><button id="bExtract" title="copy the connected fragment(s) of the picked atoms into a new structure">Fragment → new</button>
+        <button id="bBond" title="2 picks: add or remove a bond">Bond ⇄</button><button id="bDash" title="2 picks: dashed contact on/off">Dashed contact</button><button id="bAlong" title="2 picks: look along A→B">View A→B</button></div>
+    </div></section>
+<section class="cat glass" data-cat="overlay" style="--i:2"><h2><span class="ttl"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>Overlay</span><button class="x" aria-label="close Overlay">×</button></h2><div class="sec">
+      <div class="fld">Fit <select id="fMob" aria-label="moving structure"></select> onto <select id="fRef" aria-label="reference structure"></select></div>
+      <div class="fld">Fit on <select id="fOn"><option value="all">all matched atoms</option><option value="core">metal + donor atoms (core)</option><option value="picked">picked atoms only</option></select></div>
+      <div class="fld">Pair atoms by <select id="fPair"><option value="label">same labels</option><option value="order">same atom order</option><option value="picked">picked atoms (n in ref, then n in moving)</option><option value="manual">manual mapping (Atom mapping panel)</option></select></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap"><label class="ck"><input type="checkbox" id="fRef2" checked> refine by nearest atoms</label><label class="ck"><input type="checkbox" id="fH"> include H</label><label class="ck"><input type="checkbox" id="fInv"> allow inversion</label><label class="ck"><input type="checkbox" id="fSub" checked> allow element changes</label><label class="ck"><input type="checkbox" data-st="diffHi" checked> highlight changes</label></div>
+      <div class="grid g2" style="margin-top:8px"><button class="pri" id="bOverlay">Overlay (least squares)</button><button id="bUnfit">Undo overlay</button></div>
+      <div id="fitRes"></div>
+      </div></section>
+<section class="cat glass" data-cat="map" style="--i:3"><h2><span class="ttl"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="19" cy="18" r="2.2"/><path d="M7.2 6h9.6M7.2 18h9.6M7 7.5l10 9"/></svg>Atom mapping</span><button class="x" aria-label="close Atom mapping">×</button></h2><div class="sec">
+      <p class="small" style="margin-top:0">Pair atoms yourself and choose which part of each molecule to compare. The editor shows the two structures of the Overlay panel side by side; rotate each one separately.</p>
+      <div class="grid g2"><button id="meOn" class="pri">Start mapping editor</button><button id="meDone" disabled>Overlay with these pairs</button></div>
+      <div class="seg" id="meMode" role="radiogroup" aria-label="click mode"><button data-m="pair" class="on">Pair A → B</button><button data-m="gA">Subgroup A</button><button data-m="gB">Subgroup B</button></div>
+      <p class="small" id="meHelp">Click an atom in the reference, then its partner in the moving structure. Click a paired atom to unpair it.</p>
+      <div class="form">
+        <span>Seed pairs</span><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button data-me="label">labels</button><button data-me="order">order</button><button data-me="fit">overlay</button></div>
+        <span>Fill the rest</span><div class="grid" style="grid-template-columns:minmax(0,1fr)"><button data-me="auto" title="fits on your pairs, then pairs the nearest atoms of the same element inside the subgroups">Auto-pair inside subgroups (needs ≥3 pairs)</button></div>
+        <span>Subgroup A</span><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button data-me="gA-all">whole</button><button data-me="gA-grow">grow +1 bond</button><button data-me="gA-clr">clear</button></div>
+        <span>Subgroup B</span><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))"><button data-me="gB-all">whole</button><button data-me="gB-grow">grow +1 bond</button><button data-me="gB-clr">clear</button></div>
+        <span>Pairs</span><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button data-me="clr">clear all pairs</button><button data-me="h" title="include hydrogen atoms when seeding / auto-pairing">H: off</button></div>
+      </div>
+      <div id="mePairs" class="tbl"></div>
+    </div></section>
+<section class="cat glass" data-cat="compare" style="--i:4" id="cmpSec"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Comparison</span><button class="x" aria-label="close Comparison">×</button></h2><div class="sec"><div class="fld" style="margin-top:12px">Map measurements by <select data-st="match"><option value="label">same labels</option><option value="order">same atom order</option><option value="fit">overlay atom pairs</option></select><label class="ck"><input type="checkbox" data-st="pairLines"> pair lines</label></div>
+      <div class="fld">Chart <select data-st="chartSrc" aria-label="chart content"><option value="atoms">atom shifts</option><option value="bonds">bond-length changes</option><option value="angles">angle changes</option><option value="table">table parameters (Δ)</option><option value="off">off</option></select><select data-st="chartPos" aria-label="chart position"><option value="bottom">under the molecules</option><option value="right">beside the molecules</option></select></div>
+      <div class="fld"><span class="small" style="margin:0;flex:1">Shows the picked atoms, else the largest changes.</span><button id="bChartAdd" style="min-height:28px;font-size:12.5px" title="add the charted bonds / angles to the comparison table">Chart items → table</button></div>
+      <label class="ck" style="margin-bottom:4px"><input type="checkbox" data-st="mapDraw" checked> side by side: repeat measurements on every structure</label>
+      <div class="tbl" id="cmpTbl"></div>
+      <div class="tbl" id="atomTbl"></div>
+      <div style="display:flex;gap:6px;margin-top:6px"><button id="bCmpCopy" style="min-height:28px;font-size:12.5px">Copy comparison table</button></div>
+    </div></section>
+<section class="cat glass" data-cat="chir" style="--i:5" id="chirSec"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M7 4c-3 3-3 13 0 16M17 4c3 3 3 13 0 16"/><path d="M12 4v16"/></svg>Chirality</span><button class="x" aria-label="close Chirality">×</button></h2><div class="sec">
+      <div id="chirList"></div>
+      <div class="form" style="margin-top:8px">
+        <span>In the view</span><label class="ck"><input type="checkbox" data-st="chirLab"> label all centres (R)/(S)</label>
+        <span>GIF shows</span><select id="cDepth"><option value="1">centre + its substituents</option><option value="2" selected>two bonds out</option><option value="3">three bonds out</option><option value="mol">whole molecule</option><option value="picked">picked atoms + substituents</option></select>
+        <span>GIF spin</span><div style="display:flex;gap:6px;align-items:center"><input type="number" id="cSpin" value="360" step="30" style="width:90px">° <label class="ck"><input type="checkbox" id="cMirror" checked> mirror image beside it</label></div>
+      </div>
+      <p class="small">The chirality GIF turns to the standard view (centres: priority 4 away; axes: looking along the axis; planes: from the side opposite the metal; Δ/Λ: down the pseudo-C3 axis), draws the priority arrow, then spins about that viewing axis. Speed, frame rate and size come from Export. Priorities follow CIP rule 1 (atomic number, duplicate atoms for multiple bonds, which are estimated from valences – keep H atoms in the file). Also found: E/Z double bonds, pseudo-asymmetric centres (r/s, CIP rule 5), tetrahedral metal centres, chiral axes (allenes, twisted biaryls, Ra/Sa with P/M), chiral planes of η5/η6 metal-bound rings (Rp/Sp by Schlögl's rule; the CIP pilot-atom label is shown too) and Δ/Λ of chelate complexes.</p>
+    </div></section>
+<section class="cat glass" data-cat="build" style="--i:6"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M3 17l9-12 9 12z"/><circle cx="12" cy="13" r="1.6"/></svg>Build</span><button class="x" aria-label="close Build">×</button></h2><div class="sec">
+      <div class="grid">
+        <button id="tCent" title="centroid of ≥2 picked points">Centroid</button>
+        <button id="tP3" title="plane through 3 picked points">Plane 3-pt</button>
+        <button id="tFit" title="least-squares plane through ≥3 points">Fit plane</button>
+        <button id="tAx" style="grid-column:span 3" title="plane containing the axis A→B (starting through C if picked); rotatable">Rotatable plane (axis A→B [, through C])</button>
+      </div>
+    </div></section>
+<section class="cat glass" data-cat="measure" style="--i:7"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M4 20h9M4 20v-9"/><path d="M4 14a6 6 0 0 1 6 6"/></svg>Measure</span><button class="x" aria-label="close Measure">×</button></h2><div class="sec">
+      <div class="grid"><button id="tDist">Distance</button><button id="tAng">Angle</button><button id="tTor">Torsion</button></div>
+      <div class="fld">Plane <select id="pA"></select> and <select id="pB"></select></div>
+      <div class="grid" style="margin-bottom:6px"><button id="tTau" style="grid-column:span 2" title="pick the centre (uses its bonded ligands) or centre + 4/5 ligands">Geometry index τ4 / τ5</button><button id="tSum" title="pick a centre with 3 neighbours (or centre + 3 atoms)">Σ angles</button></div>
+      <div class="grid"><button id="tVp" title="2 picks: bond A→B against plane">Bond ∠ plane</button><button id="tAin" title="3 picks: A–B–C projected into plane">Angle in plane</button><button id="tPp">Plane ∠ plane</button></div>
+      <div class="fld">New bond ∠ plane as <select id="dMode"><option value="elevation">elevation (out of plane)</option><option value="normal">angle to normal</option><option value="inplane">in-plane angle</option></select></div>
+    </div></section>
+<section class="cat glass" data-cat="planes" style="--i:8"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M3 15l8-6 10 2-8 6z"/></svg>Planes</span><small id="nPl"></small><button class="x" aria-label="close Planes">×</button></h2><div class="sec" id="planes"></div></section>
+<section class="cat glass" data-cat="meas" style="--i:9"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Measurements</span><small><button id="bCopy" style="min-height:26px;font-size:12px">Copy table</button></small><button class="x" aria-label="close Measurements">×</button></h2><div class="sec">
+      <div id="meas"></div>
+      <p class="small">Active measurement (click its row or value label): <kbd>M</kbd> mirror arc · <kbd>[</kbd> <kbd>]</kbd> arc size · <kbd>0</kbd> reset label · <kbd>Del</kbd> delete</p>
+    </div></section>
+<section class="cat glass" data-cat="display" style="--i:10"><h2><span class="ttl"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="9.5" cy="9.5" r="2.4"/></svg>Display</span><button class="x" aria-label="close Display">×</button></h2><div class="sec form">
+      <span>Style</span><select data-st="style"><option value="bs">Ball &amp; stick</option><option value="tube">Tubes</option><option value="wire">Wireframe</option><option value="space">Spacefill</option><option value="ell">Ellipsoids (CIF ADPs)</option></select>
+      <span>Ellipsoids</span><div style="display:flex;gap:6px;align-items:center"><select data-st="prob" data-n><option>30</option><option selected>50</option><option>70</option><option>90</option></select>% <label class="ck"><input type="checkbox" data-st="pell" checked> principal ellipses</label></div>
+      <span>Atom size</span><input type="range" min="0.3" max="2" step="0.05" data-st="atomScale" data-n>
+      <span>Bond radius</span><input type="range" min="0.03" max="0.3" step="0.01" data-st="bondR" data-n>
+      <span>Gloss</span><input type="range" min="0" max="1" step="0.05" data-st="gloss" data-n>
+      <span>Colours</span><select data-st="colour"><option value="el">By element</option><option value="mono">Monochrome (ORTEP-like)</option></select>
+      <span>Bond colour</span><select data-st="bondCol"><option value="split">Split by atom</option><option value="grey">Grey</option></select>
+      <span>Hydrogens</span><select data-st="hideH"><option value="none">Show all</option><option value="CH">Hide C–H only</option><option value="all">Hide all</option></select>
+      <span>Labels</span><select data-st="labels"><option value="all">All atoms</option><option value="nonH">All but H</option><option value="hetero">Non-C, non-H</option><option value="none">None</option></select>
+      <span>Label place</span><select data-st="labelPos"><option value="side">Beside atom</option><option value="center">On atom</option></select>
+      <span>Labels on</span><select data-st="labS"><option value="all">All structures</option><option value="first">First visible structure only</option></select>
+      <span>Label size</span><input type="range" min="8" max="24" step="1" data-st="labelSize" data-n>
+      <span>Background</span><select data-st="bg"><option value="dark">Black</option><option value="white">White</option></select>
+      <span>Values</span><div style="display:flex;gap:6px;align-items:center"><select data-st="dec" data-n><option>1</option><option selected>2</option><option>3</option></select>decimals <label class="ck"><input type="checkbox" data-st="mlab" checked> show</label></div>
+      <span>Projection</span><label class="ck"><input type="checkbox" data-st="persp"> perspective</label>
+      <span>Unit cell</span><label class="ck"><input type="checkbox" data-st="cell"> show (CIF)</label>
+    </div></section>
+<section class="cat glass" data-cat="view" style="--i:11"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View & orientation</span><button class="x" aria-label="close View & orientation">×</button></h2><div class="sec">
+      <div class="grid g6"><button data-v="x">x</button><button data-v="y">y</button><button data-v="z">z</button><button data-v="a" class="cifonly">a</button><button data-v="b" class="cifonly">b</button><button data-v="c" class="cifonly">c</button></div>
+      <p class="small">Look along a Cartesian axis or a cell axis of the first CIF structure (the axis points at you).</p>
+      <div class="fld">Rotate by <select id="rStep"><option>5</option><option selected>15</option><option>45</option><option>90</option></select>° about screen</div>
+      <div class="grid g6"><button data-r="x-">x −</button><button data-r="x+">x +</button><button data-r="y-">y −</button><button data-r="y+">y +</button><button data-r="z-">z −</button><button data-r="z+">z +</button></div>
+    </div></section>
+<section class="cat glass" data-cat="cif" style="--i:12"><h2><span class="ttl"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/></svg>Structure & CIF</span><button class="x" aria-label="close Structure & CIF">×</button></h2><div class="sec form">
+      <span>Bond tolerance</span><input type="number" min="1" max="1.6" step="0.02" data-st="tol" data-n>
+      <span>CIF symmetry</span><label class="ck"><input type="checkbox" data-st="grow" checked> complete molecules</label>
+      <span>CIF disorder</span><select data-st="disorder"><option value="major">Part 1 only</option><option value="all">All parts</option></select>
+      <span>Coordinates</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button id="bXyz">Copy .xyz</button><button id="bGau">Copy Gaussian</button></div>
+      <span></span><p class="small" style="margin:0">Coordinates are copied for the structure of the first picked atom (or the first structure), in the current overlay frame.</p>
+    </div></section>
+<section class="cat glass" data-cat="export" style="--i:13"><h2><span class="ttl"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M4 15v5h16v-5"/></svg>Export</span><button class="x" aria-label="close Export">×</button></h2><div class="sec form">
+      <span>Resolution</span><select data-st="expScale" data-n><option value="1">1× screen</option><option value="2">2×</option><option value="3" selected>3×</option><option value="4">4×</option></select>
+      <span>Background</span><label class="ck"><input type="checkbox" data-st="transp"> transparent</label>
+      <span></span><p class="small" style="margin:0">Picked-atom rings are left out of exported images.</p>
+      <span style="grid-column:1/-1;color:var(--ink);font-weight:600;margin-top:6px">Rotating GIF</span>
+      <span>Rotate about</span><select id="gAxis"><option value="y">screen vertical (turntable)</option><option value="x">screen horizontal</option><option value="z">view axis (in-plane spin)</option><option value="bond">picked bond A→B</option></select>
+      <span>Angle</span><div style="display:flex;gap:6px;align-items:center"><input type="number" id="gAng" value="360" step="15" style="width:90px">° <label class="ck"><input type="checkbox" id="gRock"> rock back &amp; forth</label></div>
+      <span>Speed</span><div style="display:flex;gap:6px;align-items:center"><input type="number" id="gSpd" value="45" min="1" step="5" style="width:90px">°/s</div>
+      <span>Frame rate</span><select id="gFps"><option>10</option><option selected>15</option><option>20</option><option>25</option></select>
+      <span>Size</span><select id="gSize"><option value="0.5">0.5× view</option><option value="0.75">0.75× view</option><option value="1" selected>1× view</option><option value="1.5">1.5× view (max 1400 px)</option></select>
+      <span></span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button id="bGif" class="pri needdl">Export GIF</button><span class="small" id="gInfo" style="margin:0">120 frames · 8.0 s per loop</span></div>
+      <span style="grid-column:1/-1;color:var(--ink);font-weight:600;margin-top:6px">Interactive 3D (HTML)</span>
+      <span></span><div style="display:flex;gap:6px;flex-wrap:wrap"><button id="bHtmlV" class="needdl">3D viewer file</button><button id="bHtmlW" class="needdl">Full workbench file</button></div>
+      <span></span><p class="small" style="margin:0">A single HTML file of the current scene that opens offline in any browser: rotate, zoom, change labels, hydrogens, style and structures. The viewer file shows only the molecule and a small toolbar (for SI, slides or colleagues); the workbench file keeps all tools.</p>
+    </div></section>
+<section class="cat glass" data-cat="win" style="--i:14"><h2><span class="ttl"><svg viewBox="0 0 24 24"></svg>Windows</span><button class="x" aria-label="close Windows">×</button></h2><div class="sec">
+      <p class="small" style="margin-top:0">Up to four windows – α β δ θ. Each one holds its own scene and its own open panel.</p>
+      <div class="grid g2"><button id="wNew">New empty window</button><button id="wClone" class="pri">Clone scene → new window</button></div>
+      <div class="fld">Clone and open <select id="wCat" aria-label="panel to open in the new window"></select><button id="wCloneCat">Go</button></div>
+      <div class="fld">Send <select id="wStruct" aria-label="structure to send"></select><button id="wSend">→ new window</button></div>
+      <div class="fld"><button id="wTile" class="hostonly" title="arrange all windows side by side / as a grid">Tile windows</button><label class="ck"><input type="checkbox" data-st="link"> link rotation across windows</label></div>
+      <p class="small">Drag a structure row (fc panel) or the ⠿ handle (whole scene) into another window. A dropped structure is added (Shift: replaces); a dropped scene replaces. Files and pasted coordinates can be dropped too.</p>
+    </div></section>
+</div></div>
+<div id="palette" class="glass" role="dialog" aria-label="search options"><input id="pq" placeholder="Search options – e.g. ellipsoid, overlay, GIF, label size…" autocomplete="off"><ul id="pres"></ul></div>
+<div class="modal" id="modal"><div>
+  <h2 style="font-size:15px;margin:0 0 8px">Paste CIF, Gaussian output/input, ORCA output or xyz</h2>
+  <textarea id="ta" spellcheck="false"></textarea>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button id="mCancel">Cancel</button><button id="mAdd">Add as new structure</button><button class="pri" id="mLoad">Replace all</button></div>
+</div></div>
+<script id="app">
+{
+//GEOM-START
+
+const EL="X H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn".split(' ');
+const RAD={H:.31,He:.28,Li:1.28,Be:.96,B:.84,C:.76,N:.71,O:.66,F:.57,Na:1.66,Mg:1.41,Al:1.21,Si:1.11,P:1.07,S:1.05,Cl:1.02,K:2.03,Ca:1.76,Ti:1.6,V:1.53,Cr:1.39,Mn:1.39,Fe:1.32,Co:1.26,Ni:1.24,Cu:1.32,Zn:1.22,Ga:1.22,Ge:1.2,As:1.19,Se:1.2,Br:1.2,Zr:1.75,Mo:1.54,Ru:1.46,Rh:1.42,Pd:1.39,Ag:1.45,Sn:1.39,Sb:1.39,Te:1.38,I:1.39,W:1.62,Re:1.51,Os:1.44,Ir:1.41,Pt:1.36,Au:1.36,Hg:1.32,Pb:1.46,Bi:1.48};
+const VDW={H:1.2,C:1.7,N:1.55,O:1.52,F:1.47,P:1.8,S:1.8,Cl:1.75,Br:1.85,I:1.98,B:1.92,Si:2.1,Li:1.82,Na:2.27};
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const norm=a=>Math.hypot(a[0],a[1],a[2]);
+const unit=a=>{const n=norm(a);if(n<1e-9)throw Error('zero-length vector (coincident or collinear points)');return mul(a,1/n)};
+const deg=x=>x*180/Math.PI,rad=x=>x*Math.PI/180;
+const ang=(u,v)=>deg(Math.acos(Math.max(-1,Math.min(1,dot(unit(u),unit(v))))));
+const sang=(u,v,n)=>deg(Math.atan2(dot(cross(u,v),n),dot(u,v)));
+const proj=(v,n)=>sub(v,mul(n,dot(v,n)));
+const rotv=(v,a,d)=>{const t=rad(d),c=Math.cos(t),s=Math.sin(t);return add(add(mul(v,c),mul(cross(a,v),s)),mul(a,dot(a,v)*(1-c)))};
+const avg=P=>mul(P.reduce(add,[0,0,0]),1/P.length);
+const anyPerp=n=>{const a=n.map(Math.abs),k=a.indexOf(Math.min(...a)),e=[0,0,0];e[k]=1;return unit(proj(e,n))};
+const mv=(M,v)=>[dot(M[0],v),dot(M[1],v),dot(M[2],v)];
+const mm=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const tr=M=>[0,1,2].map(i=>[M[0][i],M[1][i],M[2][i]]);
+function inv3(M){const [a,b,c]=M,C=[cross(b,c),cross(c,a),cross(a,b)],d=dot(a,C[0]);if(Math.abs(d)<1e-14)throw Error('singular matrix');return tr(C).map(r=>mul(r,1/d))}
+function jacobi(A){
+  const n=A.length,a=A.map(r=>r.slice()),V=A.map((_,i)=>A.map((_,j)=>i===j?1:0));
+  for(let it=0;it<100;it++){let off=0;for(let p=0;p<n;p++)for(let q=p+1;q<n;q++)off+=a[p][q]**2;if(off<1e-24)break;
+    for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+      if(Math.abs(a[p][q])<1e-16)continue;
+      const th=(a[q][q]-a[p][p])/(2*a[p][q]),t=(th>=0?1:-1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+      for(let k=0;k<n;k++){const x=a[k][p],y=a[k][q];a[k][p]=c*x-s*y;a[k][q]=s*x+c*y}
+      for(let k=0;k<n;k++){const x=a[p][k],y=a[q][k];a[p][k]=c*x-s*y;a[q][k]=s*x+c*y}
+      for(let k=0;k<n;k++){const x=V[k][p],y=V[k][q];V[k][p]=c*x-s*y;V[k][q]=s*x+c*y}}}
+  return {val:a.map((r,i)=>r[i]),vec:a.map((_,i)=>V.map(r=>r[i]))};
+}
+/* least-squares superposition (Horn quaternion method, equivalent to Kabsch): R,t minimising sum |R x + t - y|^2 */
+function superpose(X,Y){
+  const cx=avg(X),cy=avg(Y),S=[[0,0,0],[0,0,0],[0,0,0]];
+  X.forEach((x,k)=>{const a=sub(x,cx),b=sub(Y[k],cy);for(let i=0;i<3;i++)for(let j=0;j<3;j++)S[i][j]+=a[i]*b[j]});
+  const [[xx,xy,xz],[yx,yy,yz],[zx,zy,zz]]=S;
+  const N=[[xx+yy+zz,yz-zy,zx-xz,xy-yx],[yz-zy,xx-yy-zz,xy+yx,zx+xz],[zx-xz,xy+yx,-xx+yy-zz,yz+zy],[xy-yx,zx+xz,yz+zy,-xx-yy+zz]];
+  const e=jacobi(N),k=e.val.indexOf(Math.max(...e.val)),[q0,q1,q2,q3]=e.vec[k];
+  const R=[[q0*q0+q1*q1-q2*q2-q3*q3,2*(q1*q2-q0*q3),2*(q1*q3+q0*q2)],[2*(q1*q2+q0*q3),q0*q0-q1*q1+q2*q2-q3*q3,2*(q2*q3-q0*q1)],[2*(q1*q3-q0*q2),2*(q2*q3+q0*q1),q0*q0-q1*q1-q2*q2+q3*q3]];
+  const t=sub(cy,mv(R,cx)),d=X.map((x,k)=>norm(sub(add(mv(R,x),t),Y[k])));
+  return {R,t,d,rmsd:Math.sqrt(d.reduce((s,v)=>s+v*v,0)/d.length),maxd:Math.max(...d)};
+}
+function planeCore(kind,P,refP,rot){
+  let c,n,axis=null,u,hu,hv;
+  if(kind==='three'){c=avg(P);n=unit(cross(sub(P[1],P[0]),sub(P[2],P[0])))}
+  else if(kind==='fit'){c=avg(P);const C=[[0,0,0],[0,0,0],[0,0,0]];
+    for(const p of P){const d=sub(p,c);for(let i=0;i<3;i++)for(let j=0;j<3;j++)C[i][j]+=d[i]*d[j]}
+    const e=jacobi(C),k=[0,1,2].reduce((m,i)=>e.val[i]<e.val[m]?i:m,0);n=unit(e.vec[k])}
+  else{const a=unit(sub(P[1],P[0]));let w=refP?proj(sub(refP,P[0]),a):null;
+    if(!w||norm(w)<1e-6)w=anyPerp(a);
+    w=rotv(unit(w),a,rot);n=unit(cross(a,w));axis=a;c=mul(add(P[0],P[1]),.5);u=a;
+    hu=norm(sub(P[1],P[0]))/2+1.3;hv=2.2}
+  if(!u){const d=proj(sub(P[0],c),n);u=norm(d)>1e-6?unit(d):anyPerp(n)}
+  const v=cross(n,u);
+  if(hu==null){let m=0;for(const p of P){const d=sub(p,c);m=Math.max(m,Math.abs(dot(d,u)),Math.abs(dot(d,v)))}hu=hv=m+0.9}
+  return {c,n,axis,u,v,hu,hv};
+}
+function torsion(P){const b0=sub(P[0],P[1]),b1=unit(sub(P[2],P[1])),b2=sub(P[3],P[2]),v=proj(b0,b1),w=proj(b2,b1);
+  return deg(Math.atan2(dot(cross(b1,v),w),dot(v,w)))}
+function normEl(t){
+  if(/^\d+$/.test(t))return EL[+t]||'X';
+  const m=t.match(/^[A-Za-z]{1,2}/);if(!m)return null;
+  let s=m[0][0].toUpperCase()+(m[0][1]||'').toLowerCase();
+  if(EL.includes(s))return s;s=s[0];return EL.includes(s)?s:null;
+}
+/* ---- CIF ---- */
+function cifTokens(txt){
+  const L=txt.replace(/\r/g,'').split('\n'),T=[];
+  for(let i=0;i<L.length;i++){const l=L[i];
+    if(l[0]===';'){const s=[l.slice(1)];i++;while(i<L.length&&L[i][0]!==';'){s.push(L[i]);i++}T.push({v:s.join('\n').trim(),q:1});continue}
+    const re=/'(?:[^']|'(?=\S))*'|"(?:[^"]|"(?=\S))*"|#.*|\S+/g;let m;
+    while((m=re.exec(l))){const t=m[0];if(t[0]==='#')break;if(t[0]==="'"||t[0]==='"')T.push({v:t.slice(1,-1),q:1});else T.push({v:t,q:0})}}
+  return T;
+}
+function cifBlocks(txt){
+  const T=cifTokens(txt),B=[];let b=null;const kw=t=>!t.q&&(t.v[0]==='_'||/^(loop_|data_|save_|global_)/i.test(t.v));
+  for(let i=0;i<T.length;){const t=T[i],lv=t.v.toLowerCase();
+    if(!t.q&&lv.startsWith('data_')){b={name:t.v.slice(5),items:{},loops:[]};B.push(b);i++;continue}
+    if(!b){i++;continue}
+    if(!t.q&&lv==='loop_'){i++;const tags=[];while(i<T.length&&!T[i].q&&T[i].v[0]==='_'){tags.push(T[i].v.toLowerCase());i++}
+      const vals=[];while(i<T.length&&!kw(T[i])){vals.push(T[i].v);i++}
+      const rows=[];for(let k=0;k+tags.length<=vals.length;k+=tags.length)rows.push(vals.slice(k,k+tags.length));
+      b.loops.push({tags,rows});continue}
+    if(!t.q&&t.v[0]==='_'){b.items[lv]=T[i+1]&&!kw(T[i+1])?T[i+1].v:'';i+=2;continue}
+    i++}
+  return B;
+}
+const cnum=v=>v==null||v==='?'||v==='.'?NaN:parseFloat(String(v).replace(/\(\d+\)/,''));
+function parseOp(s){const W=[[0,0,0],[0,0,0],[0,0,0]],t=[0,0,0];
+  s.toLowerCase().replace(/\s/g,'').split(',').forEach((comp,k)=>{
+    for(const term of comp.match(/[+-]?[^+-]+/g)||[]){const m=term.match(/^([+-]?)(\d*\.?\d*(?:\/\d+)?)\*?([xyz])$/);
+      if(m){const v=m[2]?(m[2].includes('/')?m[2].split('/')[0]/m[2].split('/')[1]:+m[2]):1;W[k]['xyz'.indexOf(m[3])]+=(m[1]==='-'?-1:1)*v}
+      else{const sgn=term[0]==='-'?-1:1,f=term.replace(/^[+-]/,'');t[k]+=sgn*(f.includes('/')?f.split('/')[0]/f.split('/')[1]:+f)}}});
+  return {W,t}}
+function cellMatrix(a,b,c,al,be,ga){const ca=Math.cos(rad(al)),cb=Math.cos(rad(be)),cg=Math.cos(rad(ga)),sg=Math.sin(rad(ga));
+  const V=a*b*c*Math.sqrt(1-ca*ca-cb*cb-cg*cg+2*ca*cb*cg);
+  return {A:[[a,b*cg,c*cb],[0,b*sg,c*(ca-cb*cg)/sg],[0,0,V/(a*b*sg)]],N:[b*c*Math.sin(rad(al))/V,a*c*Math.sin(rad(be))/V,a*b*sg/V]}}
+function cifRead(txt,opt){
+  const B=cifBlocks(txt),blk=B.find(b=>b.loops.some(l=>l.tags.includes('_atom_site_fract_x')));
+  if(!blk)throw Error('no _atom_site_fract_x loop in CIF');
+  const I=k=>cnum(blk.items[k]);
+  const cell=['_cell_length_a','_cell_length_b','_cell_length_c','_cell_angle_alpha','_cell_angle_beta','_cell_angle_gamma'].map(I);
+  if(cell.some(isNaN))throw Error('cell parameters missing');
+  const {A,N}=cellMatrix(...cell),Ai=inv3(A);
+  const sl=blk.loops.find(l=>l.tags.some(t=>/_(space_group_symop_operation_xyz|symmetry_equiv_pos_as_xyz)$/.test(t)));
+  const ops=sl?sl.rows.map(r=>parseOp(r[sl.tags.findIndex(t=>/_xyz$/.test(t))])):[parseOp('x,y,z')];
+  const al=blk.loops.find(l=>l.tags.includes('_atom_site_fract_x')),col=t=>al.tags.indexOf('_atom_site_'+t);
+  const an=blk.loops.find(l=>l.tags.includes('_atom_site_aniso_label')),aniso={};
+  if(an){const c=t=>an.tags.indexOf('_atom_site_aniso_'+t),isB=c('u_11')<0;
+    for(const r of an.rows){const g=k=>cnum(r[c((isB?'b_':'u_')+k)])/(isB?8*Math.PI**2:1);
+      const U=[[g('11'),g('12'),g('13')],[g('12'),g('22'),g('23')],[g('13'),g('23'),g('33')]];
+      if(!U.flat().some(isNaN))aniso[r[c('label')]]=U}}
+  const Nd=[[N[0],0,0],[0,N[1],0],[0,0,N[2]]],toUc=Uf=>mm(mm(A,mm(mm(Nd,Uf),Nd)),tr(A));
+  const asym=[];
+  for(const r of al.rows){const lab=r[col('label')],ts=col('type_symbol')>=0?r[col('type_symbol')]:lab;
+    const dg=col('disorder_group')>=0?r[col('disorder_group')]:'.';
+    if(opt.disorder!=='all'&&!['.','?','1','-1',undefined].includes(dg))continue;
+    if(col('calc_flag')>=0&&r[col('calc_flag')]==='dum')continue;
+    const f=['x','y','z'].map(k=>cnum(r[col('fract_'+k)]));if(f.some(isNaN))continue;
+    const ui=col('u_iso_or_equiv')>=0?cnum(r[col('u_iso_or_equiv')]):NaN;
+    asym.push({el:normEl(ts)||normEl(lab)||'X',label:lab,f,U:aniso[lab]?toUc(aniso[lab]):null,uiso:isNaN(ui)?0.05:ui})}
+  if(!asym.length)throw Error('no atoms in CIF');
+  const C=f=>mv(A,f),out=asym.map(a=>({...a}));let capped=false;
+  if(opt.grow){const lim=Math.min(3000,Math.max(8*asym.length,200)),rc=a=>RAD[a.el]||1.5;
+    for(let k=0;k<out.length;k++){const ai=out[k];
+      ops.forEach(op=>asym.forEach(aj=>{if(out.length>=lim){capped=true;return}
+        let f=add(mv(op.W,aj.f),op.t);f=add(f,sub(ai.f,f).map(Math.round));
+        const d=norm(C(sub(f,ai.f)));if(d<0.4||d>opt.tol*(rc(ai)+rc(aj)))return;
+        if(out.some(o=>norm(C(sub(o.f,f)))<0.3))return;
+        let U=null;if(aj.U){const Rc=mm(mm(A,op.W),Ai);U=mm(mm(Rc,aj.U),tr(Rc))}
+        out.push({...aj,f,U,img:true})}))}}
+  const seen={};
+  const atoms=out.map(a=>{let label=a.label;if(a.img){seen[a.label]=(seen[a.label]||0)+1;label+="'".repeat(seen[a.label])}
+    return {el:a.el,label,p:C(a.f),U:a.U||(a.el!=='H'?[[a.uiso,0,0],[0,a.uiso,0],[0,0,a.uiso]]:null),aniso:!!a.U}});
+  const sg=blk.items['_space_group_name_h-m_alt']||blk.items['_symmetry_space_group_name_h-m']||'';
+  return {atoms,fmt:`CIF ${blk.name}${sg?' · '+sg:''} · ${asym.length} atoms in asym. unit`+(opt.grow&&out.length>asym.length?`, ${out.length-asym.length} added by symmetry`:'')+(capped?' (growth stopped: polymeric?)':''),
+    cell:{A,corners:[0,1].flatMap(x=>[0,1].flatMap(y=>[0,1].map(z=>C([x,y,z]))))}};
+}
+function parse(txt,opt={grow:true,disorder:'major',tol:1.2}){
+  if(/^\s*data_/m.test(txt)&&/_atom_site_fract_x/.test(txt))return cifRead(txt,opt);
+  const L=txt.replace(/\r/g,'').split('\n');
+  const lastIdx=tag=>{let r=-1;L.forEach((l,i)=>{if(l.includes(tag))r=i});return r};
+  for(const tag of ['Standard orientation:','Input orientation:']){
+    const i=lastIdx(tag);if(i<0)continue;
+    let j=i,d=0;while(j<L.length&&d<2){if(/^\s*-{5,}/.test(L[j]))d++;j++}
+    const A=[];for(;j<L.length&&!/^\s*-{5,}/.test(L[j]);j++){const f=L[j].trim().split(/\s+/);if(f.length<6)break;
+      A.push({el:EL[+f[1]]||'X',p:f.slice(-3).map(Number)})}
+    if(A.length)return {atoms:A,fmt:'Gaussian output ('+tag.split(' ')[0].toLowerCase()+' orientation, last geometry)'};
+  }
+  let i=lastIdx('CARTESIAN COORDINATES (ANGSTROEM)');
+  if(i>=0){const A=[];for(let j=i+2;j<L.length&&L[j].trim();j++){const f=L[j].trim().split(/\s+/);A.push({el:normEl(f[0])||'X',p:f.slice(1,4).map(Number)})}
+    return {atoms:A,fmt:'ORCA output (last geometry)'}}
+  const first=L.findIndex(l=>l.trim());
+  if(first>=0&&/^\s*\d+\s*$/.test(L[first])){const n=+L[first],A=[];
+    for(let j=first+2;j<first+2+n&&j<L.length;j++){const f=L[j].trim().split(/\s+/);A.push({el:normEl(f[0])||'X',p:f.slice(1,4).map(Number)})}
+    return {atoms:A,fmt:'xyz'}}
+  const r=L.findIndex(l=>/^\s*#/.test(l));
+  if(r>=0){let j=r;while(j<L.length&&L[j].trim())j++;while(j<L.length&&!L[j].trim())j++;
+    while(j<L.length&&L[j].trim())j++;while(j<L.length&&!L[j].trim())j++;j++;
+    const A=[];for(;j<L.length&&L[j].trim();j++){const f=L[j].trim().split(/[\s,]+/),num=f.filter(x=>/^[-+]?\d*\.?\d+([eEdD][-+]?\d+)?$/.test(x));
+      if(num.length<3)throw Error('Z-matrix input is not supported – use Cartesian coordinates');
+      A.push({el:normEl(f[0])||'X',p:num.slice(-3).map(x=>+x.replace(/[dD]/,'e'))})}
+    if(A.length)return {atoms:A,fmt:'Gaussian input (Cartesian)'};
+  }
+  throw Error('no geometry found (expected CIF, Gaussian .log/.gjf, ORCA .out or .xyz)');
+}
+function probC(p){const erf=x=>{const t=1/(1+0.3275911*x);return 1-t*(0.254829592+t*(-0.284496736+t*(1.421413741+t*(-1.453152027+t*1.061405429))))*Math.exp(-x*x)};
+  const F=c=>erf(c/Math.SQRT2)-Math.sqrt(2/Math.PI)*c*Math.exp(-c*c/2);let lo=0,hi=6;for(let i=0;i<60;i++){const m=(lo+hi)/2;F(m)<p?lo=m:hi=m}return (lo+hi)/2}
+
+/* minimal GIF89a encoder: global median-cut palette (≤256), LZW, looping animation */
+function gifPalette(frames,transp){
+  const S=[],step=Math.max(1,Math.floor(frames.reduce((s,f)=>s+f.length/4,0)/80000));let k=0;
+  for(const f of frames)for(let i=0;i<f.length;i+=4){if(k++%step)continue;if(transp&&f[i+3]<128)continue;S.push([f[i],f[i+1],f[i+2]])}
+  if(!S.length)S.push([0,0,0]);
+  const maxC=transp?255:256,boxes=[S];
+  while(boxes.length<maxC){let bi=-1,bs=-1,bc=0;
+    boxes.forEach((b,i)=>{if(b.length<2)return;for(let c=0;c<3;c++){let lo=255,hi=0;for(const p of b){if(p[c]<lo)lo=p[c];if(p[c]>hi)hi=p[c]}const sc=(hi-lo)*Math.sqrt(b.length);if(sc>bs){bs=sc;bi=i;bc=c}}});
+    if(bi<0||bs<=0)break;const b=boxes[bi];b.sort((x,y)=>x[bc]-y[bc]);const m=b.length>>1;boxes.splice(bi,1,b.slice(0,m),b.slice(m))}
+  const pal=boxes.map(b=>{const s=[0,0,0];for(const p of b){s[0]+=p[0];s[1]+=p[1];s[2]+=p[2]}return s.map(x=>Math.round(x/b.length))});
+  while(pal.length<256)pal.push([0,0,0]);
+  return pal;
+}
+function gifIndex(f,pal,transp,cache){const n=f.length/4,out=new Uint8Array(n),np=transp?255:256;
+  for(let i=0;i<n;i++){const r=f[4*i],g=f[4*i+1],b=f[4*i+2];if(transp&&f[4*i+3]<128){out[i]=255;continue}
+    const key=(r>>3)<<10|(g>>3)<<5|(b>>3);let c=cache[key];
+    if(c<0){let bd=1e9;const rr=(r&248)+4,gg=(g&248)+4,bb=(b&248)+4;for(let j=0;j<np;j++){const p=pal[j],d=(p[0]-rr)**2+(p[1]-gg)**2+(p[2]-bb)**2;if(d<bd){bd=d;c=j}}cache[key]=c}
+    out[i]=c}
+  return out}
+function gifLZW(ix,minCode){
+  const clear=1<<minCode,eoi=clear+1,out=[];let size=minCode+1,next=eoi+1,cur=0,nb=0,dict=new Map();
+  const emit=c=>{cur|=c<<nb;nb+=size;while(nb>=8){out.push(cur&255);cur>>>=8;nb-=8}};
+  emit(clear);let pre=ix[0];
+  for(let i=1;i<ix.length;i++){const k=ix[i],key=pre<<8|k,v=dict.get(key);
+    if(v!==undefined){pre=v;continue}
+    emit(pre);
+    if(next===4096){emit(clear);dict=new Map();size=minCode+1;next=eoi+1}
+    else{if(next>=(1<<size))size++;dict.set(key,next++)}
+    pre=k}
+  emit(pre);emit(eoi);if(nb>0)out.push(cur&255);
+  const blk=[];for(let i=0;i<out.length;i+=255){const s=out.slice(i,i+255);blk.push(s.length,...s)}blk.push(0);return blk}
+function gifEncode(frames,W,H,delayCs,transp){
+  const pal=gifPalette(frames,transp),cache=new Int16Array(32768).fill(-1),B=[];
+  const w16=v=>B.push(v&255,v>>8&255),str=s=>{for(const ch of s)B.push(ch.charCodeAt(0))};
+  str('GIF89a');w16(W);w16(H);B.push(0xF7,0,0);pal.forEach(p=>B.push(...p));
+  B.push(0x21,0xFF,0x0B);str('NETSCAPE2.0');B.push(3,1,0,0,0);
+  const parts=[new Uint8Array(B)];
+  for(const f of frames){const ix=gifIndex(f,pal,transp,cache);
+    const h=[0x21,0xF9,4,(transp?(2<<2)|1:(1<<2)),delayCs&255,delayCs>>8&255,transp?255:0,0,0x2C,0,0,0,0,W&255,W>>8&255,H&255,H>>8&255,0,8];
+    parts.push(new Uint8Array(h),new Uint8Array(gifLZW(ix,8)))}
+  parts.push(new Uint8Array([0x3B]));
+  return new Blob(parts,{type:'image/gif'})}
+
+/* ---- stereochemistry: CIP centres (rule 1 + rule 5 for pseudoasymmetry), E/Z, axial (allenes, biaryls), planar (metallocenes), Δ/Λ (chelates) ---- */
+const ZN=el=>Math.max(EL.indexOf(el),0);
+const METAL=new Set('Li Be Na Mg Al K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi'.split(' '));
+function valenceOf(el,n){switch(el){case 'C':case 'Si':case 'Ge':return 4;case 'N':return 3;case 'B':return 3;case 'O':return 2;
+  case 'P':case 'As':return n>=4?5:3;case 'S':case 'Se':return n>=4?6:n===3?4:2;case 'H':case 'F':case 'Cl':case 'Br':case 'I':return 1;default:return 0}}
+function bondOrders(A,nb){
+  /* multiple bonds from valence deficits (H atoms must be present). Ring bonds are tried first, then unmatched atoms are
+     repaired by alternating (augmenting) paths, i.e. a Kekulé structure. Metal–ligand bonds stay single. */
+  const nonM=i=>nb[i].filter(j=>!METAL.has(A[j].el)).length;
+  const def=A.map((a,i)=>METAL.has(a.el)?0:Math.max(0,valenceOf(a.el,nonM(i))-nonM(i)));
+  const BO=new Map(),key=(i,j)=>i<j?i+'-'+j:j+'-'+i,E=[],ok=(i,j)=>!METAL.has(A[i].el)&&!METAL.has(A[j].el);
+  A.forEach((a,i)=>nb[i].forEach(j=>{if(j>i&&ok(i,j)){const r=norm(sub(a.p,A[j].p))/((RAD[a.el]||1.5)+(RAD[A[j].el]||1.5));E.push([inRingBond(nb,i,j,7)?0:1,r,i,j])}}));
+  E.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
+  const up=(i,j,d)=>{BO.set(key(i,j),(BO.get(key(i,j))||1)+d);def[i]-=d;def[j]-=d};
+  for(let pass=0;pass<3;pass++)for(const [,,i,j] of E)if(def[i]>0&&def[j]>0)up(i,j,1);
+  for(let guard=0;guard<50;guard++){const u=def.findIndex(d=>d>0);if(u<0)break;
+    /* BFS alternating path u -(single)- v =(double)= w -(single)- ... - t with def[t]>0 */
+    const prev=new Map([[u,null]]);let q=[u],found=-1;
+    while(q.length&&found<0){const nx=[];for(const x of q){for(const v of nb[x]){if(!ok(x,v)||prev.has(v)||(BO.get(key(x,v))||1)!==1||valenceOf(A[v].el,nonM(v))<=nonM(v)&&def[v]<=0&&![...nb[v]].some(w=>(BO.get(key(v,w))||1)>1))continue;
+        if(v!==u&&def[v]>0){prev.set(v,x);found=v;break}
+        const w=nb[v].find(w=>w!==x&&ok(v,w)&&(BO.get(key(v,w))||1)===2&&!prev.has(w));if(w==null)continue;prev.set(v,x);prev.set(w,v);nx.push(w)}if(found>=0)break}q=nx}
+    if(found<0){def[u]=-def[u]-100;continue}
+    let t=found,single=true;while(prev.get(t)!=null){const s0=prev.get(t);if(single)up(s0,t,1);else{BO.set(key(s0,t),(BO.get(key(s0,t))||1)-1);def[s0]++;def[t]++}single=!single;t=s0}}
+  for(let i=0;i<def.length;i++)if(def[i]<-50)def[i]=-(def[i]+100);
+  return {order:(i,j)=>BO.get(key(i,j))||1,unsat:def};
+}
+function cipEngine(A,nb,bo){
+  const kids=n=>{if(n.dup||n.idx<0)return [];const out=[];
+    for(const j of nb[n.idx]){const k=bo.order(n.idx,j);for(let m=1;m<k;m++)out.push({z:ZN(A[j].el),dup:true});
+      if(j===n.parent)continue;
+      if(n.path.has(j))out.push({z:ZN(A[j].el),dup:true});else out.push({z:ZN(A[j].el),idx:j,parent:n.idx,path:new Set([...n.path,j])})}
+    return out};
+  const zs=n=>kids(n).map(c=>c.z).sort((a,b)=>b-a);
+  const cmpList=(x,y)=>{for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+  const order=L=>L.sort((a,b)=>b.z-a.z||cmpList(zs(b),zs(a)));
+  const root=(j,par)=>j<0?{z:0,idx:-1}:{z:ZN(A[j].el),idx:j,parent:par,path:new Set([par,j])};
+  const E={tie:false,desc:null};
+  /* stereo descriptors met first along a branch (rule 5: R before S) */
+  const stereoSeq=(j,par)=>{if(!E.desc||j<0)return [];const out=[],seen=new Set([par,j]);let fr=[j];
+    for(let d=0;d<8&&fr.length;d++){const lv=[];fr.forEach(i=>{const s=E.desc.get(i);if(s)lv.push(s)});lv.sort();out.push(...lv);
+      const nx=[];fr.forEach(i=>nb[i].forEach(k=>{if(!seen.has(k)){seen.add(k);nx.push(k)}}));fr=nx}return out};
+  E.cmp=(ja,pa,jb,pb,useStereo)=>{let LA=[root(ja,pa)],LB=[root(jb,pb)];if(LA[0].z!==LB[0].z)return LA[0].z-LB[0].z;
+    for(let d=0;d<10;d++){const SA=LA.map(zs),SB=LB.map(zs);
+      for(let i=0;i<Math.max(SA.length,SB.length);i++){const r=cmpList(SA[i]||[],SB[i]||[]);if(r)return r}
+      LA=LA.flatMap(n=>order(kids(n)));LB=LB.flatMap(n=>order(kids(n)));
+      if(!LA.length&&!LB.length)break;if(LA.length>4000||LB.length>4000){E.tie=true;break}}
+    if(useStereo){const a=stereoSeq(ja,pa),b=stereoSeq(jb,pb);for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i]===b[i])continue;if(!a[i])return -1;if(!b[i])return 1;return a[i]==='R'?1:-1}}
+    return 0};
+  E.rank=(centre,subs,useStereo)=>{const s=subs.slice().sort((a,b)=>-E.cmp(a,centre,b,centre,useStereo));
+    let distinct=true,ties=0;for(let i=0;i+1<s.length;i++)if(E.cmp(s[i],centre,s[i+1],centre,useStereo)===0){distinct=false;ties++}
+    return {order:s,distinct,ties}};
+  return E;
+}
+const signedVol=(p1,p2,p3,p4)=>dot(sub(p1,p4),cross(sub(p2,p4),sub(p3,p4)));
+function inRingBond(nb,i,j,maxLen){/* shortest path i→j not using bond i–j */
+  const seen=new Set([i]);let fr=[i];for(let d=1;d<=maxLen;d++){const nx=[];for(const x of fr)for(const y of nb[x]){if(x===i&&y===j)continue;if(y===j)return d+0;if(!seen.has(y)){seen.add(y);nx.push(y)}}fr=nx}return 0}
+function tau4(A,c,L){const V=L.map(j=>sub(A[j].p,A[c].p)),G=[];for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)G.push(ang(V[i],V[j]));G.sort((a,b)=>b-a);return (360-G[0]-G[1])/(360-2*deg(Math.acos(-1/3)))}
+function findStereoAll(A,nb){
+  const bo=bondOrders(A,nb),E=cipEngine(A,nb,bo),out=[],P=i=>A[i].p,hN=bo.unsat.some((x,i)=>x>0&&!nb[i].some(j=>METAL.has(A[j].el)));
+  /* --- tetrahedral / pyramidal centres (incl. tetrahedral metals) --- */
+  const cand=[];
+  const eta=c=>nb[c].some(M=>METAL.has(A[M].el)&&nb[c].some(j=>j!==M&&nb[M].includes(j)));
+  A.forEach((a,c)=>{const n=nb[c].length;let subs=null,kind='centre';if(!METAL.has(a.el)&&eta(c))return;
+    if(n===4&&['C','Si','Ge','Sn','N','P','As','S','Se','B'].includes(a.el)){const L=nb[c].map(j=>unit(sub(P(j),a.p)));let t=0;for(let i=0;i<4;i++)for(let j=i+1;j<4;j++)t=Math.max(t,ang(L[i],L[j]));if(t<150)subs=nb[c].slice()}
+    else if(n===4&&METAL.has(a.el)&&tau4(A,c,nb[c])>0.6){subs=nb[c].slice();kind='metal'}
+    else if(n===3&&['P','As','Sb','S','Se'].includes(a.el)){const L=nb[c].map(j=>sub(P(j),a.p));let s=0;for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)s+=ang(L[i],L[j]);if(s<350)subs=[...nb[c],-1]}
+    if(subs)cand.push({c,subs,kind})});
+  const lpPos=c=>add(P(c),mul(unit(nb[c].map(j=>unit(sub(P(j),P(c)))).reduce(add,[0,0,0])),-1.0));
+  const desc=(c,ord)=>{const Q=j=>j<0?lpPos(c):P(j);return signedVol(...ord.map(Q))>0?'S':'R'};
+  const pass1=new Map();
+  for(const k of cand){const r=E.rank(k.c,k.subs,false);k.r=r;if(r.distinct){k.desc=desc(k.c,r.order);pass1.set(k.c,k.desc)}}
+  E.desc=pass1;
+  for(const k of cand){if(k.r.distinct){out.push({kind:k.kind,c:k.c,seeds:[k.c],prio:k.r.order,desc:k.desc,uncertain:E.tie});continue}
+    if(k.r.ties!==1)continue;const r2=E.rank(k.c,k.subs,true);if(!r2.distinct)continue;
+    out.push({kind:'pseudo',c:k.c,seeds:[k.c],prio:r2.order,desc:desc(k.c,r2.order).toLowerCase(),uncertain:E.tie})}
+  /* --- E/Z double bonds --- */
+  A.forEach((a,i)=>nb[i].forEach(j=>{if(j<=i||bo.order(i,j)!==2||!['C','N'].includes(a.el)||!['C','N'].includes(A[j].el))return;
+    const side=(x,y)=>{const s=nb[x].filter(k=>k!==y);if(A[x].el==='C'&&s.length!==2)return null;if(A[x].el==='N'&&s.length!==1)return null;
+      if(s.length===1)return s[0];const c=E.cmp(s[0],x,s[1],x,true);return c===0?null:(c>0?s[0]:s[1])};
+    const hi=side(i,j),hj=side(j,i);if(hi==null||hj==null)return;const rl=inRingBond(nb,i,j,7);if(rl&&rl<7)return;
+    const t=torsion([P(hi),P(i),P(j),P(hj)]);out.push({kind:'ez',c:null,seeds:[i,j],axis:[i,j],hi:[hi,hj],prio:[],desc:Math.abs(t)<90?'Z':'E'})}));
+  /* --- axial: allenes and biaryls --- */
+  const endPair=(x,y)=>{const s=nb[x].filter(k=>k!==y);if(s.length!==2)return null;const c=E.cmp(s[0],x,s[1],x,true);return c===0?null:(c>0?s:[s[1],s[0]])};
+  const axial=(i,k,ni,nk,kind,extra)=>{const a=endPair(i,ni),b=endPair(k,nk);if(!a||!b)return;const ord=[a[0],a[1],b[0],b[1]];
+    const ra=signedVol(...ord.map(P))>0?'Sa':'Ra',tt=torsion([P(a[0]),P(i),P(k),P(b[0])]);
+    out.push({kind:'axial',sub:kind,c:null,seeds:[i,k],axis:[i,k],prio:ord,desc:ra,alt:tt>0?'P':'M',note:extra})};
+  A.forEach((a,j)=>{if(a.el!=='C'||nb[j].length!==2)return;const [i,k]=nb[j];if(bo.order(i,j)!==2||bo.order(j,k)!==2||i>k)return;axial(i,k,j,j,'allene','')});
+  const inRing=(x,y)=>{const s=nb[x].filter(k=>k!==y);return s.length>=2&&inRingBond(nb.map((l,idx)=>idx===x?[]:l.filter(z=>z!==x)),s[0],s[1],8)>0};
+  A.forEach((a,i)=>nb[i].forEach(k=>{if(k<=i||bo.order(i,k)!==1||nb[i].length!==3||nb[k].length!==3||a.el!=='C'&&a.el!=='N'||A[k].el!=='C'&&A[k].el!=='N')return;
+    if(inRingBond(nb,i,k,8))return;if(!inRing(i,k)||!inRing(k,i))return;
+    const si=nb[i].filter(x=>x!==k),sk=nb[k].filter(x=>x!==i),pl=(c,s)=>unit(cross(sub(P(s[0]),P(c)),sub(P(s[1]),P(c))));
+    const tw=ang(pl(i,si),pl(k,sk)),tw2=Math.min(tw,180-tw);if(tw2<35)return;
+    axial(i,k,k,i,'biaryl',`rings twisted by ${tw2.toFixed(0)}°; rotation barrier not assessed`)}));
+  /* --- planar: η5/η6 rings bound to one metal --- */
+  A.forEach((m,M)=>{if(!METAL.has(m.el))return;const C=nb[M].filter(j=>A[j].el==='C'),Cs=new Set(C),done=new Set();
+    for(const s0 of C){if(done.has(s0))continue;const comp=[],q=[s0];done.add(s0);while(q.length){const x=q.pop();comp.push(x);nb[x].forEach(y=>{if(Cs.has(y)&&!done.has(y)){done.add(y);q.push(y)}})}
+      if(comp.length<5||comp.length>6)continue;const cs=new Set(comp);if(comp.some(x=>nb[x].filter(y=>cs.has(y)).length!==2))continue;
+      const ring=[comp[0]];while(ring.length<comp.length){const x=ring[ring.length-1],nx=nb[x].find(y=>cs.has(y)&&!ring.includes(y));if(nx==null)break;ring.push(nx)}
+      if(ring.length!==comp.length)continue;
+      const subOf=r=>{const s=nb[r].filter(y=>!cs.has(y)&&y!==M&&A[y].el!=='H'&&!METAL.has(A[y].el));return s.length===1?s[0]:null};
+      const S=ring.map(subOf),idx=S.map((s,k)=>k).filter(k=>S[k]!=null);if(idx.length<2)continue;
+      const srt=idx.slice().sort((x,y)=>-E.cmp(S[x],ring[x],S[y],ring[y],true)),rk=new Map();let r=0;
+      srt.forEach((k,n)=>{if(n>0&&E.cmp(S[srt[n-1]],ring[srt[n-1]],S[k],ring[k],true)!==0)r++;rk.set(k,r+1)});
+      const seq=ring.map((_,k)=>rk.get(k)||0),nn=seq.length,rev=seq.slice().reverse();
+      let mirror=false;for(let s=0;s<nn&&!mirror;s++)if(seq.every((v,k)=>v===rev[(k+s)%nn]))mirror=true;if(mirror)continue;
+      const f=srt[0];if(srt.length>1&&rk.get(srt[1])===rk.get(f))continue;
+      const sec=srt.filter(k=>k!==f&&rk.get(k)===rk.get(srt[1]));let best=null;
+      for(const k of sec){const d=(k-f+nn)%nn,dist=Math.min(d,nn-d);if(d===nn-d)continue;if(!best||dist<best.dist)best={k,dist,dir:d<nn-d?1:-1}}
+      if(!best)continue;const cen=avg(ring.map(P)),n=unit(sub(P(M),cen)),u1=sub(P(ring[f]),cen),u2=sub(P(ring[(f+best.dir+nn)%nn]),cen);
+      const sch=dot(n,cross(u1,u2))>0?'Rp':'Sp';
+      out.push({kind:'planar',c:null,metal:M,ring,seeds:[...ring,M],prio:[S[f],S[best.k]],pr:[ring[f],ring[best.k]],dir:best.dir,desc:sch,alt:sch==='Rp'?'Sp':'Rp'})}});
+  /* --- Δ/Λ from chelate rings (skew-lines convention) --- */
+  A.forEach((m,M)=>{if(!METAL.has(m.el)||nb[M].length<4)return;const D=nb[M],Ds=new Set(D),comp=new Map();let cid=0;
+    for(const d of D){if(comp.has(d))continue;const q=[d];comp.set(d,cid);const seen=new Set([d]);while(q.length){const x=q.pop();for(const y of nb[x]){if(y===M||METAL.has(A[y].el)||seen.has(y))continue;seen.add(y);if(Ds.has(y))comp.set(y,cid);q.push(y)}}cid++}
+    const groups=new Map();D.forEach(d=>{const c=comp.get(d);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(d)});
+    const edges=[...groups.values()].filter(g=>g.length===2&&!nb[g[0]].includes(g[1]));if(edges.length<2)return;
+    const line=e=>({p:P(e[0]),u:unit(sub(P(e[1]),P(e[0])))});let sgn=0,ok=true,used=0;
+    for(let a=0;a<edges.length;a++)for(let b=a+1;b<edges.length;b++){const L1=line(edges[a]),L2=line(edges[b]),cu=cross(L1.u,L2.u),cn=norm(cu);if(cn<0.2)continue;
+      const w=mul(cu,dot(sub(L2.p,L1.p),cu)/(cn*cn)),d=dot(L1.u,L2.u);if(norm(w)<0.15||Math.abs(d)<0.05)continue;
+      const s=dot(L2.u,cross(L1.u,w))*d;const sg=s>0?1:-1;if(sgn&&sg!==sgn)ok=false;sgn=sg;used++}
+    if(!ok||!used)return;
+    out.push({kind:'delta',c:M,metal:M,edges,seeds:[M],prio:[],desc:sgn>0?'Δ':'Λ',note:`${edges.length} chelate rings`})});
+  out.forEach(e=>e.hNote=hN);
+  return out;
+}
+const FLIP={R:'S',S:'R',r:'s',s:'r',Ra:'Sa',Sa:'Ra',Rp:'Sp',Sp:'Rp',M:'P',P:'M','Δ':'Λ','Λ':'Δ',E:'E',Z:'Z'};
+
+//GEOM-END
+
+/* ========================================================================
+   Evaluation build — feature limits + licence notice.
+   This is the PUBLIC evaluation edition of mæander. Some features are
+   limited and show a notice that points to the evaluation licence.
+   The checks below are a deterrent and a provenance marker, not real
+   copy protection: the source is readable and any check can be removed.
+   ======================================================================== */
+const EVAL=true;                               // public evaluation edition
+const EVAL_MAX_STRUCTS=2;                       // demos use at most two
+const LICENSE_KEY='MAEANDER-EVAL-1.0-7F3A9C2E'; // also in preload.js / main.js / package.json / installer.nsi
+const LICENSE_NOTICE='mæander Evaluation License 1.0 — for evaluation and testing only. Redistribution, modification and commercial use need written permission (github.com/sluive). This feature is limited in the public evaluation build.';
+const fnv=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16)};
+const NOTICE_SUM='c8c0ea93';
+let evalTampered=fnv(LICENSE_NOTICE+LICENSE_KEY)!==NOTICE_SUM;   // licence text or key altered
+let evalKeyBad=false;                                           // set after the host handshake below
+function evalLocked(){return EVAL&&(evalTampered||evalKeyBad)}
+const EVAL_WHY={
+  export:'Exporting (images, GIFs and HTML files) is disabled in the public evaluation build of mæander.',
+  load:`Loading more than ${EVAL_MAX_STRUCTS} structures at once is disabled in the public evaluation build of mæander.`,
+  locked:'This copy of mæander failed its licence check: its files were altered or separated from the matching licence key. The app is running in a restricted state.'
+};
+function evalNotice(kind){
+  const why=evalLocked()?EVAL_WHY.locked:(EVAL_WHY[kind]||'This feature is limited in the public evaluation build of mæander.');
+  let o=document.getElementById('evalModal');
+  if(!o){o=document.createElement('div');o.id='evalModal';
+    o.style.cssText='position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(0,0,0,.5);padding:16px;font:14px/1.5 system-ui,sans-serif';
+    o.innerHTML=`<div style="max-width:460px;background:var(--card,#1c2027);color:var(--ink,#e6e8eb);border:1px solid var(--line,#2c323b);border-radius:12px;padding:22px 24px;box-shadow:0 10px 40px rgba(0,0,0,.4)">
+      <div style="font-weight:600;font-size:15px;margin-bottom:8px">Evaluation build</div>
+      <div id="evalWhy" style="margin-bottom:12px"></div>
+      <div style="font-size:12.5px;color:var(--mute,#9aa3ad);margin-bottom:16px">${LICENSE_NOTICE}</div>
+      <div style="display:flex;gap:10px;justify-content:flex-end">
+        <a href="https://github.com/sluive/maeander/blob/main/LICENSE" target="_blank" rel="noopener" style="color:var(--acc,#3cc4cc)">View licence</a>
+        <button id="evalOk" style="padding:5px 14px;border-radius:7px;border:1px solid var(--line,#2c323b);background:var(--accbg,#163638);color:var(--ink,#e6e8eb);cursor:pointer">OK</button>
+      </div></div>`;
+    document.body.appendChild(o);
+    o.addEventListener('click',e=>{if(e.target===o||e.target.id==='evalOk')o.remove()});
+  }
+  o.querySelector('#evalWhy').textContent=why;
+  try{status(why)}catch(e){}
+}
+
+const DEMO_CIF=`data_fc_demo
+_audit_creation_method   'synthetic demo structure (made-up cell and ADPs)'
+_chemical_formula_sum    'C10 H10 Fe'
+_space_group_name_H-M_alt  'P 21/c'
+_cell_length_a    12.0000(3)
+_cell_length_b    9.5000(2)
+_cell_length_c    8.2000(2)
+_cell_angle_alpha   90
+_cell_angle_beta    104.500(2)
+_cell_angle_gamma   90
+loop_
+_space_group_symop_operation_xyz
+'x, y, z'
+'-x, y+1/2, -z+1/2'
+'-x, -y, -z'
+'x, -y-1/2, z-1/2'
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_U_iso_or_equiv
+_atom_site_adp_type
+_atom_site_occupancy
+_atom_site_disorder_group
+Fe1 Fe 0.00000(3) 0.00000(4) 0.00000(4) 0.0285(2) Uani 1 .
+C1 C 0.17533(3) 0.00021(4) 0.08626(4) 0.0520(2) Uani 1 .
+H1 H 0.23841(3) 0.02622(4) 0.01702(4) 0.0624(0) Uiso 1 .
+C2 C 0.12556(3) 0.09554(4) 0.18126(4) 0.0520(2) Uani 1 .
+H2 H 0.14406(3) 0.20694(4) 0.19710(4) 0.0624(0) Uiso 1 .
+C3 C 0.05025(3) 0.01818(4) 0.25649(4) 0.0520(2) Uani 1 .
+H3 H 0.00130(3) 0.06028(4) 0.33972(4) 0.0624(0) Uiso 1 .
+C4 C 0.05347(3) -0.12497(4) 0.20798(4) 0.0520(2) Uani 1 .
+H4 H 0.00741(3) -0.21108(4) 0.24777(4) 0.0624(0) Uiso 1 .
+C5 C 0.13078(3) -0.13607(4) 0.10278(4) 0.0520(2) Uani 1 .
+H5 H 0.15395(3) -0.23213(4) 0.04833(4) 0.0624(0) Uiso 1 .
+loop_
+_atom_site_aniso_label
+_atom_site_aniso_U_11
+_atom_site_aniso_U_22
+_atom_site_aniso_U_33
+_atom_site_aniso_U_23
+_atom_site_aniso_U_13
+_atom_site_aniso_U_12
+Fe1 0.0296(5) 0.0272(5) 0.0295(5) -0.0007(4) 0.0079(4) -0.0001(4)
+C1 0.0411(5) 0.0720(5) 0.0447(5) 0.0089(4) 0.0142(4) -0.0021(4)
+C2 0.0567(5) 0.0365(5) 0.0553(5) 0.0005(4) -0.0000(4) -0.0030(4)
+C3 0.0463(5) 0.0687(5) 0.0421(5) -0.0045(4) 0.0132(4) 0.0118(4)
+C4 0.0476(5) 0.0521(5) 0.0528(5) 0.0120(4) 0.0060(4) -0.0113(4)
+C5 0.0559(5) 0.0467(5) 0.0487(5) -0.0097(4) 0.0044(4) 0.0113(4)
+`;
+const TEMPLATE=document.documentElement.cloneNode(true);
+const COL={H:'#ffffff',C:'#909090',N:'#3050f8',O:'#ff0d0d',F:'#90e050',P:'#ff8000',S:'#ffff30',Cl:'#1ff01f',Br:'#a62929',I:'#940094',B:'#ffb5b5',Si:'#f0c8a0',Li:'#cc80ff',Na:'#ab5cf2',K:'#8f40d4',Mg:'#8aff00',Al:'#bfa6a6',Ti:'#bfc2c7',Fe:'#e06633',Co:'#f090a0',Ni:'#50d050',Cu:'#c88033',Zn:'#7d80b0',Ru:'#248f8f',Rh:'#0a7d8c',Pd:'#006985',Ag:'#c0c0c0',Sn:'#668080',W:'#2194d6',Mo:'#54b5b5',Ir:'#175487',Pt:'#d0d0e0',Au:'#ffd123',Os:'#266696',Re:'#267dab',Hg:'#b8b8d0',Se:'#ffa100',As:'#bd80e3',Ge:'#668f8f',Ga:'#c28f8f',Zr:'#94e0e0'};
+const PCOL=['#2fc6ff','#ff4fc3','#7be34b','#ffb12f','#a98bff','#ff6b5a'];
+const SCOL=['el','#2fb15a','#f08a24','#4a7ae0','#c64ad0','#d9443a'];
+const TAGC=['#6b7280','#2fb15a','#f08a24','#4a7ae0','#c64ad0','#d9443a'];
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(h,t,k)=>{const a=hex(h),b=hex(t);return `rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*k)).join(',')})`};
+const I3=()=>[[1,0,0],[0,1,0],[0,0,1]];
+
+const st={style:'bs',prob:50,pell:true,atomScale:1,bondR:0.1,gloss:0.6,colour:'el',bondCol:'split',hideH:'none',labels:'all',labelPos:'side',labelSize:12,bg:'dark',dec:2,mlab:true,persp:false,cell:false,tol:1.2,grow:true,disorder:'major',expScale:3,transp:false,arrange:'overlay',legend:true,match:'label',pairLines:false,labS:'all',mapDraw:true,diffHi:true,link:false,showMeas:true,click:'label',chirLab:false,indep:true,devChart:true,showSame:false,chartSrc:'atoms',chartPos:'bottom'};
+const me={on:false,mode:'pair',pairs:[],gA:new Set(),gB:new Set(),pend:null,H:false,ref:0,mob:1};
+let atomSort='dev',atomAll=false;
+let stereo=[],stereoDirty=true,chirShow=new Set(),chirOv=null,chirCap='';
+const VIEWER=document.documentElement.hasAttribute('data-viewer');
+const PERSIST=['style','prob','pell','atomScale','bondR','gloss','colour','bondCol','hideH','labels','labelPos','labelSize','bg','dec','persp','tol','expScale','transp','legend','indep','chartSrc','chartPos','link'];
+if(!VIEWER)try{const j=JSON.parse(localStorage.getItem('awb.st')||'{}');for(const k of PERSIST)if(k in j&&typeof j[k]===typeof st[k])st[k]=j[k]}catch(e){}
+function saveSt(){try{const j={};for(const k of PERSIST)j[k]=st[k];localStorage.setItem('awb.st',JSON.stringify(j))}catch(e){}}
+let structs=[],atoms=[],bonds=[],nbr=[],edits={},cents=[],planes=[],meas=[],sel=[],active=null,dp=[];
+let R=[[1,0,0],[0,1,0],[0,0,1]],center=[0,0,0],scale=40,pan=[0,0],D=40,needFit=true;
+let cnt={P:0,C:0,M:0},tagN=0;
+const cv=$('#cv'),ctx=cv.getContext('2d'),view=$('#view');
+const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+let dlNS=null;
+if(framed)$$('.needdl').forEach(b=>b.hidden=true);
+(async()=>{try{if(window.claude&&window.claude.use){dlNS=await window.claude.use('downloads');if(dlNS){$$('.needdl').forEach(b=>b.hidden=false)}}}catch(e){}})();
+async function saveFile(name,blob){
+  if(EVAL){evalNotice('export');return}
+  if(dlNS){try{await dlNS.save({filename:name,data:blob});status('Saved '+name)}catch(e){status(e&&e.code==='declined'?'Save cancelled':'Saving failed: '+((e&&(e.message||e.code))||e))}return}
+  if(framed){status('Saving files is not available in this view – open the standalone file');return}
+  const u=URL.createObjectURL(blob),el=document.createElement('a');el.href=u;el.download=name;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);status('Saved '+name)}
+const baseName=()=>(structs[0]?structs[0].name:'molecule').replace(/\.[^.]+$/,'').replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)||'molecule';
+
+const isAtom=r=>typeof r==='number';
+const SO=i=>structs[atoms[i].s];
+const multi=()=>structs.length>1;
+const lab=r=>isAtom(r)?(multi()?SO(r).id+':':'')+atoms[r].label:r;
+const plane=id=>planes.find(p=>p.id===id);
+const cent=id=>cents.find(c=>c.id===id);
+/* a resolver turns refs into coordinates; used for true values, display (side-by-side) and mapped (other structure) values */
+function resolver(pf){const P=r=>isAtom(r)?pf(r):avg(cent(r).pts.map(P));
+  return {P,G:pl=>planeCore(pl.kind,pl.pts.map(P),pl.ref!=null?P(pl.ref):null,pl.rot||0)}}
+const BASE=resolver(i=>atoms[i].p);
+const pos=BASE.P,geom=BASE.G;
+const status=t=>$('#status').textContent=t;
+
+/* ---------- structures ---------- */
+const applyT=(T,p)=>add(mv(T.R,T.inv?mul(p,-1):p),T.t);
+function setAtomFrame(a){const T=structs[a.s].T;a.p=applyT(T,a.p0);a.U=a.U0?mm(mm(T.R,a.U0),tr(T.R)):null;a.ev=null;a.M=null;
+  if(a.U){try{const e=jacobi(a.U);if(e.val.some(v=>v<=1e-6))throw 0;a.ev=e;a.M=inv3(a.U)}catch(x){a.npd=true;a.U=null}}}
+function rebond(){stereoDirty=true;bonds=[];nbr=atoms.map(()=>[]);
+  for(const S of structs)for(let i=S.start;i<S.start+S.n;i++)for(let j=i+1;j<S.start+S.n;j++){const e=edits[i+'-'+j];if(e==='none')continue;
+    const d=norm(sub(atoms[i].p,atoms[j].p));
+    if(e||(d>0.4&&d<st.tol*((RAD[atoms[i].el]||1.5)+(RAD[atoms[j].el]||1.5))))bonds.push({i,j,dash:e==='dash'})}
+  for(const b of bonds)if(!b.dash){nbr[b.i].push(b.j);nbr[b.j].push(b.i)}}
+function nextTag(){const t=String.fromCharCode(65+tagN%26)+(tagN>=26?Math.floor(tagN/26):'');tagN++;return t}
+function addStruct(r,name,src){
+  const k=structs.length,S={id:nextTag(),name,start:atoms.length,n:r.atoms.length,cell:r.cell||null,src,T:{R:I3(),t:[0,0,0],inv:false},
+    color:SCOL[k%SCOL.length],style:'',show:true,fit:null,fmt:r.fmt};
+  structs.push(S);
+  r.atoms.forEach((a,j)=>{const at={el:a.el,label:a.label||a.el+(j+1),p0:a.p,U0:a.U||null,aniso:!!a.aniso,hidden:false,s:k};setAtomFrame(at);atoms.push(at)});
+  rebond();$$('.cifonly').forEach(b=>b.disabled=!structs.some(s=>s.cell));
+  return S;
+}
+function resetAll(){me.on=false;me.pairs=[];me.gA.clear();me.gB.clear();me.pend=null;structs=[];atoms=[];bonds=[];nbr=[];edits={};cents=[];planes=[];meas=[];sel=[];active=null;cnt={P:0,C:0,M:0};tagN=0}
+/* remove atoms (by predicate) and renumber every reference */
+function removeAtoms(drop){
+  const map=new Map();let n=0;atoms.forEach((a,i)=>{if(!drop(i,a))map.set(i,n++)});
+  const ok=r=>!isAtom(r)||map.has(r),mp=r=>isAtom(r)?map.get(r):r;
+  cents=cents.filter(c=>c.pts.every(ok));cents.forEach(c=>c.pts=c.pts.map(mp));
+  const cOk=r=>isAtom(r)?map.has(r):!!cent(r);
+  planes=planes.filter(p=>p.pts.every(cOk)&&(p.ref==null||cOk(p.ref)));planes.forEach(p=>{p.pts=p.pts.map(mp);if(p.ref!=null)p.ref=mp(p.ref)});
+  meas=meas.filter(m=>m.refs.every(cOk)&&(!m.plane||plane(m.plane))&&(!m.plane2||plane(m.plane2))&&(m.ref==null||m.ref==='axis'||cOk(m.ref)));
+  meas.forEach(m=>{m.refs=m.refs.map(mp);if(isAtom(m.ref))m.ref=mp(m.ref)});
+  sel=sel.filter(cOk).map(mp);
+  const e2={};for(const k in edits){const [i,j]=k.split('-').map(Number);if(map.has(i)&&map.has(j))e2[map.get(i)+'-'+map.get(j)]=edits[k]}edits=e2;
+  structs.forEach(S=>{const f=S.fit;if(!f)return;const P=L=>L.filter(([a,b])=>map.has(a)&&map.has(b)).map(([a,b])=>[map.get(a),map.get(b)]),I=L=>L.filter(i=>map.has(i)).map(i=>map.get(i));
+    f.pairs=P(f.pairs);f.dev=f.dev.filter(d=>map.has(d.r)&&map.has(d.m)).map(d=>({...d,r:map.get(d.r),m:map.get(d.m)}));
+    f.devMap=new Map([...f.devMap].filter(([k])=>map.has(k)).map(([k,v])=>[map.get(k),v]));f.diff={sub:P(f.diff.sub),removed:I(f.diff.removed),added:I(f.diff.added)}});
+  atoms=atoms.filter((a,i)=>map.has(i));
+}
+function removeStruct(k){if(!chirBusy){me.on=false;me.pairs=[];me.gA.clear();me.gB.clear();me.pend=null}removeAtoms((i,a)=>a.s===k);structs.splice(k,1);atoms.forEach(a=>{if(a.s>k)a.s--});
+  let st0=0;structs.forEach(S=>{S.start=st0;S.n=atoms.filter(a=>structs[a.s]===S).length;st0+=S.n;if(S.fit){S.fit.refK=structs.findIndex(x=>x.id===S.fit.ref);if(S.fit.refK<0)S.fit=null}});rebond()}
+
+/* ---------- appearance helpers ---------- */
+const sty=i=>SO(i).style||st.style;
+function visible(i){const a=atoms[i];if(a.hidden||!structs[a.s].show)return false;if(a.el!=='H'||st.hideH==='none')return true;
+  if(st.hideH==='all')return false;return !(nbr[i].length&&nbr[i].every(j=>atoms[j].el==='C'))}
+const useEll=i=>sty(i)==='ell'&&atoms[i].el!=='H'&&atoms[i].ev;
+function rAtom(i){const a=atoms[i],cov=RAD[a.el]||1.5;switch(sty(i)){
+  case 'tube':return st.bondR;case 'wire':return 0;case 'space':return (VDW[a.el]||cov+0.6)*st.atomScale;
+  case 'ell':return a.el==='H'?0.12*st.atomScale:0.28*st.atomScale;default:return (0.2+0.2*cov)*st.atomScale}}
+const pc=()=>probC(st.prob/100);
+const ellR=(i,d)=>pc()/Math.sqrt(dot(d,mv(atoms[i].M,d)));
+function pickR(i){if(sty(i)==='wire')return 0.3;if(useEll(i))return pc()*Math.sqrt(Math.max(...atoms[i].ev.val));return rAtom(i)}
+function clipR(i,d){const s=sty(i);if(s==='wire'||s==='tube')return 0;const r=useEll(i)?ellR(i,d):rAtom(i);return Math.sqrt(Math.max(r*r-st.bondR*st.bondR,0))}
+const devHex=t=>{t=Math.max(0,Math.min(1,t));const A=[[44,123,182],[255,255,191],[215,25,28]],k=t<.5?0:1,u=t<.5?t*2:(t-.5)*2;
+  return '#'+A[k].map((x,j)=>Math.round(x+(A[k+1][j]-x)*u).toString(16).padStart(2,'0')).join('')};
+function uni(i){const S=SO(i);if(S.color==='el')return null;
+  if(S.color==='dev'){if(!S.fit)return null;const d=S.fit.devMap.get(i);return d==null?'#8a8a8a':devHex(d/Math.max(S.fit.maxd,1e-6))}return S.color}
+const atomCol=i=>uni(i)||(st.colour==='mono'?'#f2f2f2':(COL[atoms[i].el]||'#ff1493'));
+function showLab(i){if(atoms[i].lab!=null)return atoms[i].lab;if(st.labS==='first'&&atoms[i].s!==structs.findIndex(s=>s.show))return false;const e=atoms[i].el;return st.labels==='all'||(st.labels==='nonH'&&e!=='H')||(st.labels==='hetero'&&e!=='H'&&e!=='C')}
+
+/* ---------- measurements ---------- */
+function compute(m,rs=BASE){
+  const P=m.refs.map(rs.P),G=rs.G;
+  switch(m.type){
+    case 'dist':return {v:norm(sub(P[0],P[1])),u:' Å'};
+    case 'angle':return {v:ang(sub(P[0],P[1]),sub(P[2],P[1]))};
+    case 'torsion':return {v:torsion(P)};
+    case 'anglein':{const g=G(plane(m.plane)),u=proj(sub(P[0],P[1]),g.n),w=proj(sub(P[2],P[1]),g.n);
+      return {v:m.signed?sang(u,w,g.n):ang(u,w),x:'3D angle '+ang(sub(P[0],P[1]),sub(P[2],P[1])).toFixed(st.dec)+'°'}}
+    case 'vp':{const g=G(plane(m.plane)),v=sub(P[1],P[0]);
+      if(m.mode==='normal')return {v:ang(v,g.n),x:'0° = along plane normal'};
+      if(m.mode==='elevation')return {v:90-ang(v,g.n),x:'0° = in plane, + toward normal side'};
+      return {v:sang(refDir(m,g,rs),proj(v,g.n),g.n),x:'measured inside the plane; out-of-plane part '+(90-ang(v,g.n)).toFixed(st.dec)+'°'}}
+    case 'pp':{const a=ang(G(plane(m.plane)).n,G(plane(m.plane2)).n);return {v:Math.min(a,180-a)}}
+    case 'tau':{const c=P[0],L=P.slice(1),A=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)A.push(ang(sub(L[i],c),sub(L[j],c)));
+      A.sort((x,y)=>y-x);const b=A[0],al=A[1],th=deg(Math.acos(-1/3));
+      if(L.length===4){const t4=(360-(al+b))/(360-2*th),t4p=(b-al)/(360-th)+(180-b)/(180-th);return {v:t4,k:'idx',x:`τ4′ = ${t4p.toFixed(2)} · β = ${b.toFixed(1)}°, α = ${al.toFixed(1)}° (0 square planar, 1 tetrahedral)`}}
+      if(L.length===5)return {v:(b-al)/60,k:'idx',x:`β = ${b.toFixed(1)}°, α = ${al.toFixed(1)}° (0 square pyramidal, 1 trigonal bipyramidal)`};
+      throw Error('τ needs 4 or 5 ligands')}
+    case 'angsum':{const c=P[0],L=P.slice(1);let s=0;for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)s+=ang(sub(L[i],c),sub(L[j],c));return {v:s,x:'360° = planar'}}
+  }
+}
+function refDir(m,g,rs=BASE){if(m.ref==='axis'&&g.axis)return g.axis;
+  const r=m.ref==='axis'?m.refs[1]:m.ref;return proj(sub(rs.P(r),rs.P(m.refs[0])),g.n)}
+function mdef(m){const L=m.refs.map(lab);
+  return {dist:`d ${L.join('–')}`,angle:`∠ ${L.join('–')}`,torsion:`τ ${L.join('–')}`,anglein:`∠ ${L.join('–')} in ${m.plane}`,
+    vp:`${L[0]}→${L[1]} vs ${m.plane}`+(m.type==='vp'?` (${m.mode})`:''),pp:`${m.plane} / ${m.plane2}`,
+    tau:`τ${m.refs.length-1} ${L[0]} (${L.slice(1).join(', ')})`,angsum:`Σ∠ at ${L[0]} (${L.slice(1).join(', ')})`}[m.type]}
+const fv=(r)=>r.k==='idx'?r.v.toFixed(2):r.v.toFixed(r.u?st.dec+1:st.dec)+(r.u||'°');
+function fmt(m,rs){try{const r=compute(m,rs);return {t:fv(r),x:r.x||'',v:r.v,u:r.u,k:r.k}}catch(e){return {t:'—',x:e.message}}}
+const hasArc=m=>!['dist','pp','torsion','tau','angsum'].includes(m.type);
+/* which structure a measurement belongs to (all its atoms in one structure) */
+function atomsOf(m){const out=[];const add_=r=>{if(isAtom(r))out.push(r);else cent(r).pts.forEach(add_)};
+  m.refs.forEach(add_);for(const id of [m.plane,m.plane2])if(id){const p=plane(id);p.pts.forEach(add_);if(p.ref!=null)add_(p.ref)}
+  if(m.ref!=null&&m.ref!=='axis')add_(m.ref);return out}
+function homeOf(m){const s=new Set(atomsOf(m).map(i=>atoms[i].s));return s.size===1?[...s][0]:null}
+/* atom correspondence between two structures */
+function corr(from,to){const A=structs[from],B=structs[to],M=new Map();
+  if(st.match==='order'){for(let k=0;k<Math.min(A.n,B.n);k++)if(corr.sub||atoms[A.start+k].el===atoms[B.start+k].el)M.set(A.start+k,B.start+k)}
+  else if(st.match==='fit'){for(const S of [A,B])if(S.fit&&S.fit.pairs){const refIdx=structs.findIndex(x=>x.id===S.fit.ref);
+      if(S===B&&refIdx===from)S.fit.pairs.forEach(([r,m])=>M.set(r,m));if(S===A&&refIdx===to)S.fit.pairs.forEach(([r,m])=>M.set(m,r))}}
+  else{const byL=new Map();for(let k=0;k<B.n;k++)byL.set(atoms[B.start+k].label,B.start+k);
+    for(let k=0;k<A.n;k++){const j=byL.get(atoms[A.start+k].label);if(j!=null&&atoms[j].el===atoms[A.start+k].el)M.set(A.start+k,j)}}
+  return M}
+function mapped(from,to){const M=corr(from,to);return resolver(i=>{const j=M.get(i);if(j==null)throw Error('no match for '+atoms[i].label);return atoms[j].p})}
+
+/* ---------- overlay ---------- */
+function overlay(){
+  const mob=+$('#fMob').value,ref=+$('#fRef').value,mode=$('#fPair').value,incH=$('#fH').checked,allowInv=$('#fInv').checked,refine=$('#fRef2').checked,allowSub=$('#fSub').checked;
+  if(mob===ref)throw Error('choose two different structures');
+  const A=structs[ref],B=structs[mob],keepH=i=>incH||atoms[i].el!=='H';
+  let pairs=[];
+  if(mode==='manual'){if(me.ref!==ref||me.mob!==mob)throw Error('the mapping editor was set up for other structures – open “Atom mapping” and start the editor again');
+    pairs=me.pairs.filter(([r,m])=>atoms[r].s===ref&&atoms[m].s===mob);if(pairs.length<3)throw Error(`only ${pairs.length} manual pairs – make at least 3 in the mapping editor`)}
+  else if(mode==='picked'){const a=sel.filter(r=>isAtom(r)&&atoms[r].s===ref),b=sel.filter(r=>isAtom(r)&&atoms[r].s===mob);
+    if(a.length<3||a.length!==b.length)throw Error(`pick the same number (≥3) of atoms in ${A.id} and in ${B.id}, in matching order (now ${a.length} and ${b.length})`);
+    pairs=a.map((r,k)=>[r,b[k]])}
+  else{const save=st.match;st.match=mode;corr.sub=allowSub;const M=corr(ref,mob);corr.sub=false;st.match=save;pairs=[...M].filter(([r,m])=>keepH(r)&&keepH(m))}
+  if(pairs.length<3)throw Error(`only ${pairs.length} matching atom pairs – try another pairing (e.g. picked atoms)`);
+  const Y=()=>pairs.map(([r])=>atoms[r].p);
+  const fitOn=$('#fOn').value,pickSet=new Set(sel.filter(isAtom)),core=new Set();
+  for(let q=A.start;q<A.start+A.n;q++)if(METAL.has(atoms[q].el)){core.add(q);nbr[q].forEach(j=>core.add(j))}
+  if(fitOn==='core'&&!core.size)throw Error(`no metal atom in ${A.id} – choose “picked atoms” to define the core yourself`);
+  const sub_=P=>fitOn==='all'?P:fitOn==='core'?P.filter(([r])=>core.has(r)):P.filter(([r,m])=>pickSet.has(r)||pickSet.has(m));
+  const solve=inv=>{const F=sub_(pairs);if(F.length<3)throw Error(`only ${F.length} of the matched atom pairs are in the fit set – pick at least 3 atoms that exist in both structures`);
+    const r=superpose(F.map(([,m])=>inv?mul(atoms[m].p0,-1):atoms[m].p0),F.map(([q])=>atoms[q].p));r.inv=inv;r.nFit=F.length;return r};
+  let best=solve(false);
+  if(allowInv){const b2=solve(true);if(b2.rmsd<best.rmsd-1e-4)best=b2}
+  if(refine&&mode==='manual'){const T={R:best.R,t:best.t,inv:best.inv},pr=new Set(pairs.map(p=>p[0])),pm=new Set(pairs.map(p=>p[1])),cand=[];
+    for(let m=B.start;m<B.start+B.n;m++){if(pm.has(m)||!keepH(m)||me.gB.size&&!me.gB.has(m))continue;const q=applyT(T,atoms[m].p0);
+      for(let r=A.start;r<A.start+A.n;r++){if(pr.has(r)||!keepH(r)||me.gA.size&&!me.gA.has(r))continue;const diff=atoms[r].el!==atoms[m].el;if(diff&&!allowSub)continue;const d=norm(sub(atoms[r].p,q));if(d<(diff?1.0:0.9))cand.push([d+(diff?0.3:0),r,m])}}
+    cand.sort((x,y)=>x[0]-y[0]);for(const [,r,m] of cand)if(!pr.has(r)&&!pm.has(m)){pr.add(r);pm.add(m);pairs.push([r,m])}best=solve(best.inv)}
+  else if(refine){for(let it=0;it<10;it++){
+      const T={R:best.R,t:best.t,inv:best.inv},cand=[];
+      for(let m=B.start;m<B.start+B.n;m++){if(!keepH(m))continue;const pm=applyT(T,atoms[m].p0);
+        for(let r=A.start;r<A.start+A.n;r++){const diff=atoms[r].el!==atoms[m].el;if((diff&&!allowSub)||!keepH(r))continue;const d=norm(sub(atoms[r].p,pm));if(d<(diff?1.0:0.9))cand.push([d+(diff?0.3:0),r,m])}}
+      cand.sort((x,y)=>x[0]-y[0]);const ur=new Set(),um=new Set(),np=[];
+      for(const [,r,m] of cand)if(!ur.has(r)&&!um.has(m)){ur.add(r);um.add(m);np.push([r,m])}
+      if(np.length<3)break;const same=np.length===pairs.length&&np.every(([r,m])=>pairs.some(([a,b])=>a===r&&b===m));
+      pairs=np;best=solve(best.inv);if(same)break}}
+  B.T={R:best.R,t:best.t,inv:best.inv};
+  for(let m=B.start;m<B.start+B.n;m++)setAtomFrame(atoms[m]);
+  const dAll=pairs.map(([r,m])=>norm(sub(atoms[r].p,atoms[m].p))),rmsAll=Math.sqrt(dAll.reduce((s,v)=>s+v*v,0)/dAll.length);
+  const dev=pairs.map(([r,m],k)=>({r,m,d:dAll[k]})).sort((x,y)=>y.d-x.d);
+  const pr=new Set(pairs.map(p=>p[0])),pm=new Set(pairs.map(p=>p[1])),hv=i=>atoms[i].el!=='H'||incH,rng=S=>[...Array(S.n)].map((_,k)=>S.start+k);
+  const inGA=i=>mode!=='manual'||!me.gA.size||me.gA.has(i),inGB=i=>mode!=='manual'||!me.gB.size||me.gB.has(i);
+  const diff={sub:pairs.filter(([r,m])=>atoms[r].el!==atoms[m].el),removed:rng(A).filter(i=>!pr.has(i)&&hv(i)&&inGA(i)),added:rng(B).filter(i=>!pm.has(i)&&hv(i)&&inGB(i))};
+  B.fit={ref:A.id,refK:ref,rmsd:best.rmsd,rmsAll,nFit:best.nFit,fitOn,maxd:Math.max(...dAll),n:pairs.length,inv:best.inv,pairs,dev,mode,incH,diff,devMap:new Map(pairs.map(([r,m],k)=>[m,dAll[k]]))};
+  if(diff.sub.length){st.match='fit';$('[data-st=match]').value='fit'}
+  rebond();setArrange('overlay');refresh();
+}
+function setArrange(v){st.arrange=v;$('#arr').value=v}
+function renderFit(){const box=$('#fitRes');const S=structs.filter(s=>s.fit);
+  box.innerHTML=S.map(s=>{const f=s.fit,w=f.dev.slice(0,4).map(d=>`${esc(atoms[d.m].label)} ${d.d.toFixed(3)}`).join(', ');
+    const L=i=>esc(atoms[i].label),d=f.diff,ch=[d.sub.length?`substituted: ${d.sub.map(([r,m])=>`${L(r)} → ${L(m)}`).join(', ')}`:'',d.added.length?`only in ${esc(s.id)}: ${d.added.map(L).join(', ')}`:'',d.removed.length?`only in ${esc(f.ref)}: ${d.removed.map(L).join(', ')}`:''].filter(Boolean);
+    const fo={all:'all matched atoms',core:'metal + donor atoms',picked:'picked atoms'}[f.fitOn||'all'];
+    return `<div class="res" data-fs="${structs.indexOf(s)}"><b>${esc(s.id)} on ${esc(f.ref)}</b> – fitted on ${fo} (${f.nFit||f.n}): RMSD <b>${f.rmsd.toFixed(3)} Å</b>${(f.nFit||f.n)!==f.n?` · all ${f.n} matched atoms: RMSD <b>${f.rmsAll.toFixed(3)} Å</b>`:''} · Max. D <b>${f.maxd.toFixed(3)} Å</b>${f.incH?'':' · H ignored'}${f.inv?' · <b>inverted</b>':''}<div class="small" style="margin:3px 0 0">Largest deviations: ${w}</div>
+      <div class="small" style="margin:3px 0 0;color:var(--ink)">${ch.length?'Changes – '+ch.join(' · '):'No element changes, added or missing atoms'+(f.incH?'':' (H ignored)')}</div>
+      <div class="acts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button data-a="site"${ch.length?'':' disabled'} style="min-height:28px;font-size:12.5px">Add changed-site measurements</button><button data-a="unsite" style="min-height:28px;font-size:12.5px">Remove auto measurements</button></div></div>`}).join('')}
+/* measurements around every changed site: bonds, angles, τ / Σ∠ of the centre, evaluated on both structures via the fit pairs */
+function siteMeas(k){const S=structs[k],f=S.fit,A=f.refK,keep=i=>f.incH||atoms[i].el!=='H',seen=new Set(meas.map(m=>m.type+(m.type==='dist'?[...m.refs].sort((x,y)=>x-y):m.type==='angle'&&m.refs[0]>m.refs[2]?[m.refs[2],m.refs[1],m.refs[0]]:m.refs).join(',')));
+  const bToA=new Map(f.pairs.map(([r,m])=>[m,r]));let n=0;
+  const add_=(type,refs)=>{const kr=type==='dist'?[...refs].sort((x,y)=>x-y):type==='angle'&&refs[0]>refs[2]?[refs[2],refs[1],refs[0]]:refs;const key=type+kr.join(',');if(seen.has(key)||n>=80)return;seen.add(key);meas.push({id:++cnt.M,type,refs,show:false,ar:1,auto:true});n++};
+  const centre=c=>{const nb=nbr[c].filter(keep);nb.forEach(x=>add_('dist',[c,x]));for(let i=0;i<nb.length;i++)for(let j=i+1;j<nb.length;j++)add_('angle',[nb[i],c,nb[j]]);
+    if(nb.length===4||nb.length===5)add_('tau',[c,...nb]);if(nb.length===3)add_('angsum',[c,...nb])};
+  f.diff.sub.forEach(([r])=>centre(r));
+  const attach=(i,anchorsOf)=>{for(const a of nbr[i]){add_('dist',[a,i]);nbr[a].filter(o=>o!==i&&keep(o)).forEach(o=>add_('angle',[o,a,i]));const a2=anchorsOf(a);if(a2!=null)centre(a2)}};
+  f.diff.added.forEach(i=>attach(i,a=>bToA.get(a)));f.diff.removed.forEach(i=>attach(i,a=>a));
+  st.match='fit';$('[data-st=match]').value='fit';refresh();status(`Added ${n} changed-site measurements (hidden in the viewer, listed in the comparison table).`)}
+
+/* ---------- drawing ---------- */
+let chirSlots=null;
+function viewPos(){const side=st.arrange==='side',cc=structs.map(S=>{if(!side||!S.VR)return null;let c=[0,0,0];for(let i=S.start;i<S.start+S.n;i++)c=add(c,atoms[i].p);return mul(c,1/Math.max(1,S.n))});
+  return atoms.map(a=>{const c=cc[a.s];return c?add(mv(structs[a.s].VR,sub(a.p,c)),c):a.p})}
+function offsets(vp=viewPos()){const vis=structs.map((s,k)=>k).filter(k=>structs[k].show);const off=structs.map(()=>[0,0,0]);
+  if(st.arrange==='chir'&&chirSlots){chirSlots.forEach(({k,e,x})=>{off[k]=sub(add(chirSlots.anchor,mul(R[0],x)),cenOf(e,i=>atoms[i].p))});return off}
+  if(st.arrange!=='side'||vis.length<2)return off;
+  const ext=k=>{const S=structs[k];let lo=Infinity,hi=-Infinity;for(let i=S.start;i<S.start+S.n;i++){const x=dot(R[0],vp[i]);lo=Math.min(lo,x);hi=Math.max(hi,x)}return [lo,hi]};
+  const E=vis.map(ext),gap=1.5;let x=0;const pos0=[];
+  E.forEach(([lo,hi],j)=>{pos0.push(x-lo);x+=hi-lo+gap});const tot=x-gap;
+  vis.forEach((k,j)=>{const S=structs[k];let cy=[0,0,0];for(let i=S.start;i<S.start+S.n;i++)cy=add(cy,vp[i]);cy=mul(cy,1/Math.max(S.n,1));
+    const shift=pos0[j]-tot/2;off[k]=add(mul(R[0],shift),mul(R[1],-dot(R[1],cy)));off[k]=add(off[k],mul(R[2],-dot(R[2],cy)))});
+  return off}
+function fit(){const W=cv.clientWidth,H=cv.clientHeight,vp=viewPos(),off=offsets(vp);const P=atoms.map((a,i)=>[a,i]).filter(([a,i])=>visible(i)).map(([a,i])=>add(vp[i],off[a.s]));
+  const Q=P.length?P:atoms.map(a=>a.p);if(!Q.length)return;center=avg(Q);
+  const r=Math.max(...Q.map(p=>norm(sub(p,center))))+1.2;const I0=uiInsets(),CR=chartReserve(),IN={l:I0.l,t:I0.t,r:I0.r+CR.r,b:I0.b+CR.b};scale=Math.min(W-IN.l-IN.r,H-IN.t-IN.b)*0.46/r;pan=[0,0];D=r*7+10;needFit=false}
+const rx=t=>[[1,0,0],[0,Math.cos(t),-Math.sin(t)],[0,Math.sin(t),Math.cos(t)]];
+const ry=t=>[[Math.cos(t),0,Math.sin(t)],[0,1,0],[-Math.sin(t),0,Math.cos(t)]];
+const rz=t=>[[Math.cos(t),-Math.sin(t),0],[Math.sin(t),Math.cos(t),0],[0,0,1]];
+function orth(M){const x=unit(M[0]),y=unit(proj(M[1],x)),z=cross(x,y);return [x,y,z]}
+function lookAlong(zdir){const z=unit(zdir),up=Math.abs(z[1])<0.9?[0,1,0]:[0,0,1],y=unit(proj(up,z));R=[cross(y,z),y,z]}
+
+function draw(c=ctx,W=cv.clientWidth,H=cv.clientHeight,k=devicePixelRatio||1,exp=false){
+  if(c===ctx&&(cv.width!==Math.round(W*k)||cv.height!==Math.round(H*k))){cv.width=Math.round(W*k);cv.height=Math.round(H*k)}
+  c.setTransform(k,0,0,k,0,0);
+  const white=st.bg==='white',mono=st.colour==='mono';
+  if(exp&&st.transp)c.clearRect(0,0,W,H);
+  else if(white){c.fillStyle='#fff';c.fillRect(0,0,W,H)}
+  else{const g=c.createRadialGradient(W/2,H*.4,0,W/2,H/2,Math.max(W,H)*.75);g.addColorStop(0,'#15130f');g.addColorStop(1,'#030304');c.fillStyle=g;c.fillRect(0,0,W,H)}
+  if(!atoms.length){if(!exp)drawEmpty(c,W,H);return}
+  if(needFit)fit();
+  const vp0=viewPos(),off=offsets(vp0);dp=atoms.map((a,i)=>add(vp0[i],off[a.s]));const DR=resolver(i=>dp[i]);
+  const CR=chartReserve(),I0=exp?{l:0,r:0,t:0,b:0}:uiInsets(),IN={l:I0.l,t:I0.t,r:I0.r+CR.r,b:I0.b+CR.b};
+  const S=p=>{const d=sub(p,center),q=mv(R,d),f=st.persp?D/(D-q[2]):1;
+    return {x:IN.l+(W-IN.l-IN.r)/2+pan[0]+q[0]*scale*f,y:IN.t+(H-IN.t-IN.b)/2+pan[1]-q[1]*scale*f,z:q[2],f}};
+  const V=atoms.map((_,i)=>visible(i)),PC=pc(),ink=white||exp&&st.transp?'#111':'#fff',halo=white?'rgba(255,255,255,.9)':'rgba(0,0,0,.75)';
+  const it=[];
+  atoms.forEach((a,i)=>{if(!V[i])return;const s=S(dp[i]);
+    if(sty(i)==='wire'){if(!nbr[i].some(j=>V[j]))it.push({z:s.z,t:'dot',i,s});return}
+    it.push(useEll(i)?{z:s.z,t:'el',i,s}:{z:s.z,t:'a',i,s,r:rAtom(i)*scale*s.f})});
+  for(const b of bonds){if(!V[b.i]||!V[b.j])continue;const pi=dp[b.i],pj=dp[b.j],L=norm(sub(pj,pi)),d=mul(sub(pj,pi),1/L);
+    const ci=b.dash?0:clipR(b.i,d),cj=b.dash?0:clipR(b.j,mul(d,-1));if(ci+cj>=L-1e-3)continue;
+    const a0=add(pi,mul(d,ci)),a1=sub(pj,mul(d,cj)),m=mul(add(a0,a1),.5);
+    for(const [p,q,ii] of [[a0,m,b.i],[m,a1,b.j]]){const s1=S(p),s2=S(q);it.push({z:(s1.z+s2.z)/2,t:'b',s1,s2,i:ii,dash:b.dash,w:2*st.bondR*scale*(s1.f+s2.f)/2})}}
+  cents.forEach(ce=>{const s=S(DR.P(ce.id));it.push({z:s.z,t:'c',id:ce.id,s,r:0.16*scale*s.f})});
+  planes.forEach(pl=>{if(!pl.show)return;let g;try{g=DR.G(pl)}catch(e){return}
+    const N=6,G=[];for(let a=0;a<=N;a++){G[a]=[];for(let b=0;b<=N;b++)G[a][b]=S(add(g.c,add(mul(g.u,g.hu*(2*a/N-1)),mul(g.v,g.hv*(2*b/N-1)))))}
+    for(let a=0;a<N;a++)for(let b=0;b<N;b++){const q=[G[a][b],G[a+1][b],G[a+1][b+1],G[a][b+1]];it.push({z:q.reduce((s,x)=>s+x.z,0)/4,t:'q',q,col:pl.col})}
+    for(let a=0;a<N;a++)for(const [p1,p2] of [[G[a][0],G[a+1][0]],[G[a][N],G[a+1][N]],[G[0][a],G[0][a+1]],[G[N][a],G[N][a+1]]])it.push({z:(p1.z+p2.z)/2+0.01,t:'e',p1,p2,col:pl.col})});
+  if(st.cell)structs.forEach((Sx,k2)=>{if(!Sx.cell||!Sx.show)return;const K=Sx.cell.corners.map(p=>add(applyT(Sx.T,p),off[k2])),E=[[0,4,'#e0413a'],[0,2,'#3aa64a'],[0,1,'#3a6fe0'],[4,6],[4,5],[2,6],[2,3],[1,5],[1,3],[6,7],[5,7],[3,7]];
+    for(const [u,v,col] of E)for(let s=0;s<4;s++){const p1=S(add(K[u],mul(sub(K[v],K[u]),s/4))),p2=S(add(K[u],mul(sub(K[v],K[u]),(s+1)/4)));
+      it.push({z:(p1.z+p2.z)/2,t:'e',p1,p2,col:col||(white?'#888888':'#8a8f99'),w:col?2:1.2})}});
+  it.sort((a,b)=>a.z-b.z);
+  const sideLabs=[];
+  const label=(i,x,y,r)=>{if(!showLab(i))return;if(st.labelPos==='side'){sideLabs.push([i,x,y,r]);return}
+    c.font=`500 ${st.labelSize}px "IBM Plex Sans",sans-serif`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.strokeStyle=halo;c.strokeText(atoms[i].label,x,y);c.fillStyle=ink;c.fillText(atoms[i].label,x,y)};
+  const sphere=(x,y,r,base,outline)=>{const g=c.createRadialGradient(x-r*.35,y-r*.38,r*.06,x,y,r);
+    g.addColorStop(0,mix(base,'#ffffff',.25+.65*st.gloss));g.addColorStop(.42,base);g.addColorStop(1,mix(base,'#000000',mono?.3:.55));
+    c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();if(outline){c.strokeStyle=mono?'#000':'rgba(0,0,0,.35)';c.lineWidth=mono?1:.7;c.stroke()}};
+  for(const o of it){
+    if(o.t==='b'){const u=uni(o.i),base=u?u:sty(o.i)!=='wire'&&mono?(white?'#3a3a3a':'#b8b8b8'):st.bondCol==='grey'||mono?(white?'#6f6f6f':'#9a9a9a'):(COL[atoms[o.i].el]||'#ff1493');
+      const {s1,s2}=o;c.setLineDash([]);
+      if(o.dash){c.setLineDash([Math.max(3,o.w*.7),Math.max(3,o.w*.7)]);c.strokeStyle=base;c.lineWidth=Math.max(1.4,o.w*.45);c.lineCap='butt';c.beginPath();c.moveTo(s1.x,s1.y);c.lineTo(s2.x,s2.y);c.stroke();c.setLineDash([]);continue}
+      if(sty(o.i)==='wire'){c.strokeStyle=base;c.lineWidth=2.2;c.lineCap='round';c.beginPath();c.moveTo(s1.x,s1.y);c.lineTo(s2.x,s2.y);c.stroke();continue}
+      let dx=s2.x-s1.x,dy=s2.y-s1.y;const L=Math.hypot(dx,dy)||1;let px=-dy/L,py=dx/L;if(px+py>0){px=-px;py=-py}
+      const mx=(s1.x+s2.x)/2,my=(s1.y+s2.y)/2,h=o.w/2,g=c.createLinearGradient(mx+px*h,my+py*h,mx-px*h,my-py*h);
+      g.addColorStop(0,mix(base,'#000000',.3));g.addColorStop(.3,mix(base,'#ffffff',.15+.6*st.gloss));g.addColorStop(.55,base);g.addColorStop(1,mix(base,'#000000',.62));
+      c.strokeStyle=g;c.lineWidth=o.w;c.lineCap=sty(o.i)==='tube'?'round':'butt';c.beginPath();c.moveTo(s1.x,s1.y);c.lineTo(s2.x,s2.y);c.stroke()}
+    else if(o.t==='a'){sphere(o.s.x,o.s.y,o.r,atomCol(o.i),white||mono);label(o.i,o.s.x,o.s.y,o.r)}
+    else if(o.t==='dot'){c.fillStyle=atomCol(o.i);c.beginPath();c.arc(o.s.x,o.s.y,3,0,7);c.fill();label(o.i,o.s.x,o.s.y,3)}
+    else if(o.t==='el'){const a=atoms[o.i],Uc=mm(mm(R,a.U),tr(R)),sa=Uc[0][0],sb=-Uc[0][1],sd=Uc[1][1],m=(sa+sd)/2,q=Math.sqrt(((sa-sd)/2)**2+sb*sb),
+        th=0.5*Math.atan2(2*sb,sa-sd),f=scale*o.s.f*PC,r1=Math.sqrt(m+q)*f,r2=Math.sqrt(Math.max(m-q,1e-9))*f,{x,y}=o.s,base=atomCol(o.i);
+      c.save();c.beginPath();c.ellipse(x,y,r1,r2,th,0,7);c.clip();
+      const g=c.createRadialGradient(x-r1*.3,y-r1*.35,r1*.05,x,y,r1*1.05);g.addColorStop(0,mix(base,'#ffffff',.25+.65*st.gloss));g.addColorStop(.45,base);g.addColorStop(1,mix(base,'#000000',mono?.25:.5));
+      c.fillStyle=g;c.fillRect(x-r1-2,y-r1-2,2*r1+4,2*r1+4);c.restore();
+      if(st.pell){c.strokeStyle=mono&&!uni(o.i)?'#000':mix(base,'#000000',.7);c.lineWidth=1;
+        for(const [p,q2] of [[0,1],[0,2],[1,2]]){const ep=mul(a.ev.vec[p],Math.sqrt(a.ev.val[p])),eq=mul(a.ev.vec[q2],Math.sqrt(a.ev.val[q2])),np=mul(a.ev.vec[p],1/Math.sqrt(a.ev.val[p])),nq=mul(a.ev.vec[q2],1/Math.sqrt(a.ev.val[q2]));
+          c.beginPath();let pen=false;for(let s=0;s<=64;s++){const t=s/64*2*Math.PI,ct=Math.cos(t),stt=Math.sin(t),pt=add(mul(ep,ct),mul(eq,stt)),nv=add(mul(np,ct),mul(nq,stt));
+            const vis=dot(R[2],nv)>=-1e-9,sc=S(add(dp[o.i],mul(pt,PC)));if(vis){pen?c.lineTo(sc.x,sc.y):c.moveTo(sc.x,sc.y);pen=true}else pen=false}c.stroke()}}
+      c.strokeStyle=mono&&!uni(o.i)?'#000':mix(base,'#000000',.6);c.lineWidth=mono?1.1:.8;c.beginPath();c.ellipse(x,y,r1,r2,th,0,7);c.stroke();
+      label(o.i,x,y,r1)}
+    else if(o.t==='c'){sphere(o.s.x,o.s.y,o.r,'#ff5fd2',white)}
+    else if(o.t==='q'){c.fillStyle=o.col+(white?'26':'3a');c.beginPath();o.q.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.closePath();c.fill()}
+    else if(o.t==='e'){c.strokeStyle=o.col;c.lineWidth=o.w||1.4;c.lineCap='butt';c.beginPath();c.moveTo(o.p1.x,o.p1.y);c.lineTo(o.p2.x,o.p2.y);c.stroke()}
+  }
+  // overlay pair lines
+  if(st.pairLines&&st.arrange==='overlay')for(const Sx of structs)if(Sx.fit&&Sx.show){c.strokeStyle=white?'rgba(200,30,30,.8)':'rgba(255,120,120,.85)';c.lineWidth=1.2;c.setLineDash([3,3]);
+    for(const [r,m] of Sx.fit.pairs){const a=S(dp[r]),b=S(dp[m]);c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}c.setLineDash([])}
+  for(const [i,x,y,r] of sideLabs){const t=atoms[i].label,o2=Math.max(r*.72,4);c.font=`500 ${st.labelSize}px "IBM Plex Sans",sans-serif`;c.textAlign='left';c.textBaseline='bottom';
+    c.lineWidth=3;c.strokeStyle=halo;c.strokeText(t,x+o2,y-o2*.55);c.fillStyle=ink;c.fillText(t,x+o2,y-o2*.55)}
+  if(st.cell){const Sx=structs.find(s=>s.cell&&s.show);if(Sx){const k2=structs.indexOf(Sx),K=Sx.cell.corners.map(p=>add(applyT(Sx.T,p),off[k2]));c.font='600 13px "IBM Plex Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';
+    [['O',0],['a',4],['b',2],['c',1]].forEach(([t,k3])=>{const s=S(k3?add(K[k3],mul(sub(K[k3],K[0]),0.06)):K[0]);c.fillStyle=k3?{4:'#e0413a',2:'#3aa64a',1:'#3a6fe0'}[k3]:ink;c.fillText(t,s.x,s.y)})}}
+  // structure captions (side by side) and legend
+  if(multi()){const vis=structs.filter(s=>s.show);
+    if(st.arrange==='side'&&vis.length>1)vis.forEach(Sx=>{let lo=Infinity,cx=0,n=0;for(let i=Sx.start;i<Sx.start+Sx.n;i++){if(!V[i])continue;const s=S(dp[i]);lo=Math.max(lo===Infinity?-1e9:lo,s.y);cx+=s.x;n++}
+      if(!n)return;c.font=`600 ${st.labelSize+2}px "IBM Plex Sans",sans-serif`;c.textAlign='center';c.textBaseline='top';c.fillStyle=ink;c.fillText(`${Sx.id}  ${Sx.name}`,cx/n,lo+18)});
+    if(st.legend&&st.arrange==='overlay'&&vis.length>1){c.font=`500 ${st.labelSize+1}px "IBM Plex Sans",sans-serif`;c.textAlign='left';c.textBaseline='middle';
+      const OX=exp||VIEWER?0:74,OY=exp?0:(VIEWER?56:62);vis.forEach((Sx,j)=>{const y=OY+18+j*(st.labelSize+12);if(Sx.color==='el'||Sx.color==='dev'&&!Sx.fit){const g=c.createLinearGradient(12+OX,0,32+OX,0);g.addColorStop(0,'#909090');g.addColorStop(.5,'#ff8000');g.addColorStop(1,'#3050f8');c.fillStyle=g}
+        else if(Sx.color==='dev'){const g=c.createLinearGradient(12+OX,0,32+OX,0);g.addColorStop(0,devHex(0));g.addColorStop(.5,devHex(.5));g.addColorStop(1,devHex(1));c.fillStyle=g}else c.fillStyle=Sx.color;
+        c.beginPath();c.roundRect(12+OX,y-6,20,12,3);c.fill();c.fillStyle=ink;c.fillText(`${Sx.id}  ${Sx.name}`+(Sx.color==='el'?' (by element)':Sx.color==='dev'&&Sx.fit?` (deviation 0 → ${Sx.fit.maxd.toFixed(2)} Å, grey = unpaired)`:''),40+OX,y+.5)})}}
+  // change highlighting (overlay)
+  if(st.diffHi&&!exp)for(const Sx of structs){const f=Sx.fit;if(!f||!Sx.show||!structs[f.refK]||!structs[f.refK].show)continue;
+    const ring=(i,col,dash,sym)=>{if(!V[i])return;const s=S(dp[i]),r=pickR(i)*scale*s.f+7;c.strokeStyle=col;c.lineWidth=2.4;c.setLineDash(dash?[4,3]:[]);c.beginPath();c.arc(s.x,s.y,r,0,7);c.stroke();c.setLineDash([]);
+      if(sym){c.fillStyle=col;c.font='700 14px "IBM Plex Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(sym,s.x-r*.8,s.y-r*.8)}};
+    f.diff.sub.forEach(([r,m])=>{ring(r,'#ff9f1c',false,'⇄');ring(m,'#ff9f1c',false,'')});f.diff.added.forEach(i=>ring(i,'#2ecc71',true,'+'));f.diff.removed.forEach(i=>ring(i,'#e74c3c',true,'−'))}
+  // measurement overlays
+  const mc=white?'#b4470a':'#ffd84d',pills=[];
+  const line=(a,b,dash,w=1.6)=>{const p=S(a),q=S(b);c.setLineDash(dash?[5,4]:[]);c.strokeStyle=mc;c.lineWidth=w;c.lineCap='butt';c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();c.setLineDash([])};
+  const pill=(m,t,p)=>{if(!st.mlab)return;const s=S(p),x=s.x+(m.lo?m.lo[0]:0),y=s.y+(m.lo?m.lo[1]:0);c.font=`600 ${st.labelSize+1}px "IBM Plex Sans",sans-serif`;
+    const w=c.measureText(t).width+12,h=st.labelSize+10;c.fillStyle=white?'rgba(255,255,255,.92)':'rgba(12,16,22,.85)';c.strokeStyle=mc;c.lineWidth=active===m.id&&!exp?2.2:1;
+    c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,6);c.fill();c.stroke();c.fillStyle=white?'#7a2e00':'#ffe48a';c.textAlign='center';c.textBaseline='middle';c.fillText(t,x,y+.5);pills.push({id:m.id,x:x-w/2,y:y-h/2,w,h})};
+  const arc=(m,o,u,v,baseR)=>{let r=baseR*(m.ar||1);if(m.flip){u=mul(u,-1);v=mul(v,-1);line(o,add(o,mul(unit(u),r*1.35)),true,1.2);line(o,add(o,mul(unit(v),r*1.35)),true,1.2)}
+    const e1=unit(u),p=proj(v,e1),e2=norm(p)<1e-6?anyPerp(e1):unit(p),A=rad(ang(u,v)),n=32;
+    c.strokeStyle=mc;c.lineWidth=1.8;c.beginPath();for(let i=0;i<=n;i++){const t=A*i/n,s=S(add(o,add(mul(e1,r*Math.cos(t)),mul(e2,r*Math.sin(t)))));i?c.lineTo(s.x,s.y):c.moveTo(s.x,s.y)}c.stroke();
+    return add(o,mul(add(mul(e1,Math.cos(A/2)),mul(e2,Math.sin(A/2))),r+0.45))};
+  const rr=(...v)=>Math.max(0.35,Math.min(0.8,0.4*Math.min(...v.map(norm))));
+  const drawM=(m,DR,txt)=>{let P;try{P=m.refs.map(DR.P)}catch(e){return}
+    try{switch(m.type){
+      case 'dist':line(P[0],P[1],true);pill(m,txt,mul(add(P[0],P[1]),.5));break;
+      case 'angle':{const u=sub(P[0],P[1]),v=sub(P[2],P[1]);pill(m,txt,arc(m,P[1],u,v,rr(u,v)));break}
+      case 'torsion':line(P[0],P[3],true,1.2);line(P[1],P[2],false,3);pill(m,txt,mul(add(P[1],P[2]),.5));break;
+      case 'anglein':{const g=DR.G(plane(m.plane)),u=proj(sub(P[0],P[1]),g.n),v=proj(sub(P[2],P[1]),g.n);
+        line(P[1],add(P[1],u),true);line(P[1],add(P[1],v),true);pill(m,txt,arc(m,P[1],u,v,rr(u,v)));break}
+      case 'vp':{const g=DR.G(plane(m.plane)),v=sub(P[1],P[0]),L=norm(v);line(P[0],P[1],false,2.4);
+        if(m.mode==='normal'){const n=mul(g.n,L);line(P[0],add(P[0],n),true);pill(m,txt,arc(m,P[0],n,v,rr(v)))}
+        else{const vp=proj(v,g.n);line(P[0],add(P[0],vp),true);
+          if(m.mode==='elevation')pill(m,txt,norm(vp)>1e-3?arc(m,P[0],vp,v,rr(v)):P[1]);
+          else{const r=mul(unit(refDir(m,g,DR)),L);line(P[0],add(P[0],r),true,1.2);pill(m,txt,arc(m,P[0],r,vp,rr(v,vp)))}}
+        break}
+      case 'pp':{const a=DR.G(plane(m.plane)).c,b=DR.G(plane(m.plane2)).c;line(a,b,true,1.2);pill(m,m.plane+'/'+m.plane2+' '+txt,mul(add(a,b),.5));break}
+      case 'tau':case 'angsum':{P.slice(1).forEach(q=>line(P[0],q,true,1.1));pill(m,(m.type==='tau'?`τ${P.length-1} `:'Σ∠ ')+txt,add(P[0],[0,0,0]).map((x,j)=>x+R[1][j]*0.9));break}
+    }}catch(e){}};
+  for(const m of meas){if(!m.show||!st.showMeas)continue;const h=homeOf(m);
+    if(!atomsOf(m).some(i=>!structs[atoms[i].s].show))drawM(m,DR,fmt(m).t);
+    if(st.mapDraw&&st.arrange==='side'&&h!=null)structs.forEach((Sx,k2)=>{if(k2===h||!Sx.show)return;try{const M=corr(h,k2);
+      drawM(m,resolver(i=>{const j=M.get(i);if(j==null)throw Error('nomap');return dp[j]}),fmt(m,mapped(h,k2)).t)}catch(e){}})}
+  {const L=getStereo();if(chirOv)chirOv.forEach(o=>drawChirAnn(c,S,DR,V,o.e,true,o.prog,white));
+    else L.forEach(e=>{const full=chirShow.has(chirKey(e));if(full||st.chirLab)drawChirAnn(c,S,DR,V,e,full,1,white)});
+    if(chirCap){c.font=`600 ${st.labelSize+2}px "IBM Plex Sans",sans-serif`;c.textAlign='left';c.textBaseline='top';c.fillStyle=ink;
+      const words=chirCap.split(' ');let line='',y=12+(exp?0:62);for(const w of words){const t=line?line+' '+w:w;if(c.measureText(t).width>W-24&&line){c.fillText(line,12,y);y+=st.labelSize+6;line=w}else line=t}c.fillText(line,12,y)}}
+  if(me.on&&!exp){const PCs=['#ff9f1c','#2fc6ff','#ff4fc3','#7be34b','#a98bff','#ffd84d','#ff6b5a','#4ad6c0'];
+    const ringM=(i,col,dash,w)=>{if(!V[i])return;const s=S(dp[i]),rr=pickR(i)*scale*s.f+6;c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash?[3,3]:[]);c.beginPath();c.arc(s.x,s.y,rr,0,7);c.stroke();c.setLineDash([])};
+    me.gA.forEach(i=>ringM(i,'rgba(47,198,255,.95)',true,1.7));me.gB.forEach(i=>ringM(i,'rgba(255,79,195,.95)',true,1.7));
+    me.pairs.forEach(([r0,m0],k)=>{if(!V[r0]&&!V[m0])return;const col=atoms[r0].el!==atoms[m0].el?'#ff9f1c':PCs[k%PCs.length],a1=S(dp[r0]),b1=S(dp[m0]);
+      c.strokeStyle=col;c.globalAlpha=.5;c.lineWidth=1.4;c.setLineDash([5,4]);c.beginPath();c.moveTo(a1.x,a1.y);c.lineTo(b1.x,b1.y);c.stroke();c.setLineDash([]);c.globalAlpha=1;
+      for(const [i,s] of [[r0,a1],[m0,b1]]){if(!V[i])continue;const rr=pickR(i)*scale*s.f;c.fillStyle=col;c.beginPath();c.arc(s.x+rr*.8,s.y-rr*.8,9,0,7);c.fill();c.fillStyle='#111';c.font='700 11px "IBM Plex Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(k+1,s.x+rr*.8,s.y-rr*.8+.5)}});
+    if(me.pend!=null)ringM(me.pend,'#36e07a',false,3)}
+  drawChart(c,W,H,I0,exp,white,ink);
+  if(!exp)sel.forEach((r,i)=>{const s=S(DR.P(r)),rad0=(isAtom(r)?pickR(r):0.16)*scale*s.f+4;
+    c.strokeStyle='#36e07a';c.lineWidth=2.5;c.beginPath();c.arc(s.x,s.y,rad0,0,7);c.stroke();
+    c.fillStyle='#36e07a';c.font='700 12px "IBM Plex Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';
+    c.beginPath();c.arc(s.x+rad0*.75,s.y-rad0*.75,8,0,7);c.fill();c.fillStyle='#04210f';c.fillText(i+1,s.x+rad0*.75,s.y-rad0*.75+.5)});
+  if(!exp){draw.S=S;draw.pills=pills;draw.DR=DR;busRot()}
+}
+
+/* ---------- panel ---------- */
+function renderStructs(){
+  $('#nSt').textContent=structs.length?structs.length+' loaded':'';
+  $('#structs').innerHTML=structs.length?structs.map((S,k)=>`<div class="row" data-s="${k}" draggable="true" title="drag into another window"><div class="top"><span class="tag" style="background:${S.color==='el'||S.color==='dev'?TAGC[0]:S.color}">${esc(S.id)}</span><span class="def" style="color:var(--ink)">${esc(S.name)}</span><small class="def" style="flex:none">${S.n} atoms</small></div>
+      <div class="acts"><select data-a="col" aria-label="colour">${[['el','by element'],...SCOL.slice(1).map(c=>[c,c])].map(([v,t])=>`<option value="${v}"${S.color===v?' selected':''}>${v==='el'?'by element':'uniform '+t}</option>`).join('')}${S.fit?`<option value="dev"${S.color==='dev'?' selected':''}>by deviation (fit)</option>`:''}${SCOL.includes(S.color)||S.color==='dev'?'':`<option value="${S.color}" selected>uniform ${S.color}</option>`}</select>
+      <input type="color" data-a="pick" value="${/^#/.test(S.color)?S.color:'#909090'}" aria-label="custom colour">
+      <select data-a="sty" aria-label="style"><option value="">global style</option><option value="bs"${S.style==='bs'?' selected':''}>ball &amp; stick</option><option value="tube"${S.style==='tube'?' selected':''}>tubes</option><option value="wire"${S.style==='wire'?' selected':''}>wireframe</option><option value="ell"${S.style==='ell'?' selected':''}>ellipsoids</option></select>
+      <span class="sp"></span><button data-a="vis">${S.show?'Hide':'Show'}</button><button data-a="del">Remove</button></div>
+      <div class="note">${esc(S.fmt||'')}</div></div>`).join(''):'<span class="empty">Open a file or a demo</span>';
+  const opts=structs.map((S,k)=>`<option value="${k}">${esc(S.id)} – ${esc(S.name.slice(0,28))}</option>`).join('');
+  for(const [id,d] of [['#fMob',1],['#fRef',0]]){const s=$(id),v=s.value;s.innerHTML=opts;if(v!==''&&+v<structs.length)s.value=v;else if(structs[d])s.value=d}
+  if(structs.length>1&&$('#fMob').value===$('#fRef').value){const r=+$('#fRef').value;$('#fMob').value=r===structs.length-1?0:structs.length-1}
+  {const ws=$('#wStruct');if(ws)ws.innerHTML=opts}
+  $('#bOverlay').disabled=structs.length<2;$('#bUnfit').disabled=!structs.some(s=>s.fit||s.T.inv||s.T.t.some(x=>x));
+  renderFit();renderCmp();
+}
+function renderCmp(){const box=$('#cmpTbl');if(!multi()||!meas.length){box.innerHTML=multi()?'<p class="small">Define measurements on one structure; they are evaluated on the others through the atom mapping.</p>':'';renderAtomTbl();return}
+  const two=structs.length===2,all=cmpRows(),thr=r=>r.vals[0].k==='idx'?0.005:r.vals[0].u?0.5*10**-(st.dec+1):0.5*10**-st.dec,same=r=>r.dv!=null&&Math.abs(r.dv)<thr(r),nSame=all.filter(same).length,rows=st.showSame?all:all.filter(r=>!same(r)),grp=r=>r.vals[0]&&(r.vals[0].k==='idx'?'i':r.vals[0].u?'d':'a'),mx={};
+  rows.forEach(r=>{if(r.dv!=null){const g=grp(r);mx[g]=Math.max(mx[g]||0,Math.abs(r.dv))}});
+  const bar=r=>{if(r.dv==null)return '';const w=Math.min(50,Math.abs(r.dv)/(mx[grp(r)]||1)*50);return `<div class="db"><span style="${r.dv>=0?'left':'right'}:50%;width:${w}%;background:${r.dv>=0?'#e8503f':'#3d8be0'}"></span></div>`};
+  box.innerHTML=`<table class="clk"><thead><tr><th>Parameter <span style="font-weight:400">(click to show / adjust)</span></th>${structs.map(S=>`<th>${esc(S.id)}</th>`).join('')}${two?`<th>Δ (${esc(structs[1].id)}−${esc(structs[0].id)})</th><th style="width:70px">change</th>`:''}</tr></thead><tbody>${rows.map(r=>{const m=r.m,on=m.show,act=active===m.id;
+    return `<tr data-cm="${m.id}" class="${on?'on':''}${act?' act':''}"><td>${on?'● ':''}${esc(r.name)}</td>${r.vals.map(v=>`<td>${esc(v.t)}</td>`).join('')}${two?`<td>${esc(r.delta)}</td><td>${bar(r)}</td>`:''}</tr>`+
+      (act&&on?`<tr class="adj" data-cm="${m.id}"><td colspan="${structs.length+(two?3:1)}"><div class="arcr">${hasArc(m)?`Arc <input type="range" min="0.3" max="4" step="0.05" value="${m.ar||1}" data-a="ar" aria-label="arc size"><label class="ck"><input type="checkbox" data-a="flip"${m.flip?' checked':''}> mirror</label>`:''}<span class="small" style="margin:0">drag its value label in the view to move it</span><button data-a="hide" style="min-height:26px;font-size:12px">Hide</button></div></td></tr>`:'')}).join('')}</tbody></table>`+
+    (nSame?`<p class="small">${st.showSame?'':`${nSame} unchanged parameter${nSame>1?'s':''} hidden. `}<button id="cmpSame" style="min-height:26px;font-size:12px">${st.showSame?'Hide unchanged':'Show all'}</button></p>`:'');
+  renderAtomTbl()}
+function renderAtomTbl(){const box=$('#atomTbl');if(!box)return;const k=structs.findIndex((S,i)=>S.fit&&String(i)===$('#fMob').value),K=k>=0?k:structs.findIndex(S=>S.fit);
+  if(K<0){box.innerHTML='';return}const S=structs[K],f=S.fit,A=structs[f.refK],L=i=>esc(atoms[i].label);
+  const rows=f.pairs.map(([r,m])=>({r,m,d:f.devMap.get(m)||0,st:atoms[r].el!==atoms[m].el?'sub':'',cn:[nbr[r].length,nbr[m].length]}));
+  if(atomSort==='dev')rows.sort((x,y)=>y.d-x.d);else rows.sort((x,y)=>x.r-y.r);
+  const extra=[...f.diff.removed.map(i=>({r:i,m:null,st:'rem'})),...f.diff.added.map(i=>({r:null,m:i,st:'add'}))];
+  const all=[...extra,...rows],show=atomAll?all:all.slice(0,25),mx=Math.max(f.maxd,1e-6);
+  const badge={sub:['#ff9f1c','⇄ element'],rem:['#e74c3c',`only in ${A.id}`],add:['#2ecc71',`only in ${S.id}`]};
+  box.innerHTML=`<div class="fld" style="justify-content:space-between"><b style="color:var(--ink)">Atom changes: ${esc(S.id)} on ${esc(A.id)}</b><span><select id="aSort" aria-label="sort"><option value="dev"${atomSort==='dev'?' selected':''}>largest shift first</option><option value="ord"${atomSort==='ord'?' selected':''}>atom order</option></select></span></div>
+    <table class="clk atoms"><thead><tr><th>${esc(A.id)}</th><th>${esc(S.id)}</th><th>change</th><th>CN</th><th style="width:38%">shift after overlay</th></tr></thead><tbody>${show.map(x=>{const b=badge[x.st];
+      const cn=x.cn&&x.cn[0]!==x.cn[1]?`<b style="color:#ff9f1c">${x.cn[0]}→${x.cn[1]}</b>`:x.cn?x.cn[0]:'';
+      return `<tr data-ar="${x.r??''}" data-am="${x.m??''}"><td>${x.r!=null?L(x.r):'—'}</td><td>${x.m!=null?L(x.m):'—'}</td><td>${b?`<span class="bdg" style="background:${b[0]}">${esc(b[1])}</span>`:''}</td><td>${cn}</td>
+        <td>${x.d!=null?`<div class="hb"><span style="width:${(x.d/mx*100).toFixed(1)}%;background:${devHex(x.d/mx)}"></span><em>${x.d.toFixed(3)} Å</em></div>`:''}</td></tr>`}).join('')}</tbody></table>
+    ${all.length>25?`<button id="aAll" style="min-height:26px;font-size:12px;margin-top:4px">${atomAll?'Show top 25':'Show all '+all.length}</button>`:''}<p class="small">CN = number of bonded neighbours. Click a row to pick the atom(s) in the viewer.</p>`}
+function cmpRows(){return meas.map(m=>{const h=homeOf(m);const vals=structs.map((S,k)=>{if(h==null)return {t:'mixed'};if(k===h)return fmt(m);try{return fmt(m,mapped(h,k))}catch(e){return {t:'—'}}});
+    let delta='';if(structs.length===2&&vals.every(v=>v.v!=null)){let d=vals[1].v-vals[0].v;if(Math.abs(d)<0.5*10**-(st.dec+1))d=0;delta=(d>=0?'+':'')+(vals[0].k==='idx'?d.toFixed(2):d.toFixed(vals[0].u?st.dec+1:st.dec)+(vals[0].u||'°'))}
+    let name=mdef(m).replace(/\b[A-Z]{1,2}\d*:/g,'');
+    if(h!=null)structs.forEach((S,k)=>{if(k===h)return;try{const M=corr(h,k),L=m.refs.filter(isAtom).map(i=>{const j=M.get(i);if(j==null)throw 0;return [atoms[i].label,atoms[j].label]});
+      if(L.some(([a,b])=>a!==b))name+=` [${S.id}: ${L.map(x=>x[1]).join(['dist','angle','torsion'].includes(m.type)?'–':', ')}]`}catch(e){}});
+    const dv=structs.length===2&&vals.every(v=>v.v!=null)?vals[1].v-vals[0].v:null;return {name,vals,delta,m,dv}})}
+function renderSel(){
+  $('#sel').innerHTML=sel.length?sel.map((r,i)=>`<span class="chip">${i+1}: ${esc(lab(r))}</span>`).join(''):'<span class="empty">Click atoms or centroids in the viewer</span>';
+  $('#selN').textContent=sel.length?sel.length+' picked':'';
+  const n=sel.length,a=$('#pA').value,b=$('#pB').value,two=n===2&&sel.every(isAtom)&&atoms[sel[0]].s===atoms[sel[1]].s,anyA=sel.some(isAtom);
+  const en={tCent:n>=2,tP3:n===3,tFit:n>=3,tAx:n===2||n===3,tDist:n===2,tAng:n===3,tTor:n===4,tVp:n===2&&!!a,tAin:n===3&&!!a,tPp:!!a&&!!b&&a!==b,
+    tTau:(n===1||n===5||n===6)&&isAtom(sel[0]),tSum:(n===1||n===4)&&isAtom(sel[0]),bHide:anyA,bOnly:anyA,bOnlyN:anyA,bExtract:anyA,bBond:two,bDash:two,bAlong:n===2};
+  for(const k in en)$('#'+k).disabled=!en[k];
+}
+function renderPlanes(){
+  const opts=planes.map(p=>`<option>${esc(p.id)}</option>`).join('');
+  for(const [id,def] of [['#pA',0],['#pB',1]]){const s=$(id),v=s.value;s.innerHTML=opts||'<option value="">no planes</option>';
+    if(planes.some(p=>p.id===v))s.value=v;else if(planes[def])s.value=planes[def].id;else if(planes.length)s.value=planes[0].id}
+  $('#nPl').textContent=planes.length?planes.length+' defined':'';
+  $('#planes').innerHTML=planes.length?planes.map(p=>{let d;const pts=p.pts.map(lab).join(' ');
+    if(p.kind==='three')d=`3-pt: ${pts}`;else if(p.kind==='fit'){let rms='';try{const g=geom(p),dv=p.pts.map(r=>dot(sub(pos(r),g.c),g.n));rms=` · rms ${Math.sqrt(dv.reduce((s,x)=>s+x*x,0)/dv.length).toFixed(3)} Å`}catch(e){}d=`fit: ${pts}${rms}`}
+    else d=`axis ${pts.replace(' ','→')}`+(p.ref!=null?`, starts through ${lab(p.ref)}`:'');
+    return `<div class="row" data-p="${esc(p.id)}"><div class="top"><span class="sw" style="background:${p.col}"></span><b>${esc(p.id)}</b><span class="def">${esc(d)}</span></div>
+      ${p.kind==='axis'?`<div class="rot"><input type="range" min="-180" max="180" step="0.5" value="${p.rot}" data-a="rr" aria-label="rotation of ${esc(p.id)}"><input type="number" step="0.5" value="${p.rot}" data-a="rn" aria-label="rotation in degrees">°</div>`:''}
+      <div class="acts"><button data-a="perp">View ⊥</button><button data-a="edge">Edge-on</button><button data-a="vis">${p.show?'Hide':'Show'}</button><button data-a="del">Delete</button></div></div>`}).join(''):'<span class="empty">Build a plane from picked atoms</span>';
+}
+function renderMeas(){
+  $('#meas').innerHTML=meas.length?meas.map(m=>{const f=fmt(m);let ex='';
+    if(m.type==='vp'){const pl=plane(m.plane);
+      ex=`<select data-a="mode" aria-label="mode">${['elevation','normal','inplane'].map(o=>`<option value="${o}"${m.mode===o?' selected':''}>${{elevation:'elevation',normal:'to normal',inplane:'in-plane'}[o]}</option>`).join('')}</select>`;
+      if(m.mode==='inplane'){const h=atoms[m.refs[0]]?atoms[m.refs[0]].s:0,Sx=structs[h];
+        const cands=[...(pl&&pl.kind==='axis'?['axis']:[]),...atoms.map((_,i)=>i).filter(i=>i!==m.refs[0]&&atoms[i].s===h),...cents.map(c=>c.id)];
+        ex+=`<select data-a="ref" aria-label="reference direction">${cands.map(r=>`<option value="${esc(r)}"${String(m.ref)===String(r)?' selected':''}>ref: ${r==='axis'?'plane axis':esc(lab(m.refs[0])+'→'+lab(r))}</option>`).join('')}</select>`}}
+    if(m.type==='anglein')ex=`<label class="ck"><input type="checkbox" data-a="sgn"${m.signed?' checked':''}> signed</label>`;
+    const arcUI=hasArc(m)?`<div class="arcr">Arc <input type="range" min="0.3" max="4" step="0.05" value="${m.ar||1}" data-a="ar" aria-label="arc size"><label class="ck"><input type="checkbox" data-a="flip"${m.flip?' checked':''}> mirror</label></div>`:'';
+    return `<div class="row${active===m.id?' act':''}" data-m="${m.id}"><div class="top"><span class="def">${esc(mdef(m))}</span><output>${esc(f.t)}</output></div>${f.x?`<div class="note">${esc(f.x)}</div>`:''}${arcUI}
+      <div class="acts">${ex}<span class="sp"></span>${m.lo?'<button data-a="lr">Reset label</button>':''}<button data-a="vis">${m.show?'Hide':'Show'}</button><button data-a="del">Delete</button></div></div>`}).join(''):'<span class="empty">Pick atoms, then choose a measurement</span>';
+}
+function updVals(){meas.forEach(m=>{const r=$(`[data-m="${m.id}"]`);if(!r)return;const f=fmt(m);r.querySelector('output').textContent=f.t;const n=r.querySelector('.note');if(n)n.textContent=f.x});renderCmp()}
+function refresh(){renderStructs();renderPlanes();renderMeas();renderSel();renderCmp();renderChir();draw()}
+function setActive(id){active=id;$$('#meas .row').forEach(r=>r.classList.toggle('act',+r.dataset.m===id))}
+
+function addPlane(kind,pts,ref=null){const id='P'+(++cnt.P),pl={id,kind,pts,ref,rot:0,show:true,col:PCOL[(cnt.P-1)%PCOL.length]};geom(pl);planes.push(pl);sel=[];refresh()}
+function addMeas(type,extra={}){
+  const m={id:++cnt.M,type,refs:sel.slice(),show:true,ar:1,flip:false,...extra};
+  if(type==='vp'){m.mode=$('#dMode').value;const pl=plane(m.plane);m.ref=pl.kind==='axis'?'axis':(pl.pts.find(r=>r!==m.refs[0]&&r!==m.refs[1])??m.refs[1])}
+  compute(m);meas.push(m);sel=[];active=m.id;refresh();
+}
+const tryDo=f=>{try{f()}catch(e){status('Not possible: '+e.message)}};
+$('#tCent').onclick=()=>tryDo(()=>{const id='Ct'+(++cnt.C);cents.push({id,pts:sel.slice()});sel=[];refresh()});
+$('#tP3').onclick=()=>tryDo(()=>addPlane('three',sel.slice()));
+$('#tFit').onclick=()=>tryDo(()=>addPlane('fit',sel.slice()));
+$('#tAx').onclick=()=>tryDo(()=>addPlane('axis',sel.slice(0,2),sel[2]??null));
+$('#tDist').onclick=()=>tryDo(()=>addMeas('dist'));
+$('#tAng').onclick=()=>tryDo(()=>addMeas('angle'));
+$('#tTor').onclick=()=>tryDo(()=>addMeas('torsion'));
+$('#tVp').onclick=()=>tryDo(()=>addMeas('vp',{plane:$('#pA').value}));
+$('#tAin').onclick=()=>tryDo(()=>addMeas('anglein',{plane:$('#pA').value,signed:false}));
+$('#tPp').onclick=()=>tryDo(()=>{sel=[];addMeas('pp',{plane:$('#pA').value,plane2:$('#pB').value})});
+const ligs=()=>{const c=sel[0];return sel.length>1?sel.slice(1):nbr[c].filter(j=>visible(j)||atoms[j].el!=='H')};
+$('#tTau').onclick=()=>tryDo(()=>{const L=ligs();if(L.length!==4&&L.length!==5)throw Error(`τ needs a centre with 4 or 5 ligands (found ${L.length}); pick the centre, then its ligands`);const c=sel[0];sel=[c,...L];addMeas('tau')});
+$('#tSum').onclick=()=>tryDo(()=>{const L=ligs();if(L.length!==3)throw Error(`Σ∠ needs a centre with 3 neighbours (found ${L.length}); pick the centre, then 3 atoms`);const c=sel[0];sel=[c,...L];addMeas('angsum')});
+$('#pA').onchange=$('#pB').onchange=renderSel;$('#fMob').addEventListener('change',renderAtomTbl);
+$('#bClr').onclick=()=>{sel=[];renderSel();draw()};
+$('#bHide').onclick=()=>{sel.filter(isAtom).forEach(i=>atoms[i].hidden=true);sel=[];renderSel();draw()};
+$('#bShow').onclick=()=>{atoms.forEach(a=>a.hidden=false);draw()};
+function isolate(withN){const K=new Set(sel.filter(isAtom));if(withN)[...K].forEach(i=>nbr[i].forEach(j=>K.add(j)));const ss=new Set([...K].map(i=>atoms[i].s));
+  atoms.forEach((a,i)=>{if(ss.has(a.s))a.hidden=!K.has(i)});sel=[];renderSel();needFit=true;draw()}
+$('#bOnly').onclick=()=>isolate(false);$('#bOnlyN').onclick=()=>isolate(true);
+$('#bExtract').onclick=()=>{if(EVAL&&structs.length>=EVAL_MAX_STRUCTS){evalNotice('load');return}tryDo(()=>{const seed=sel.filter(isAtom),s0=atoms[seed[0]].s;if(seed.some(i=>atoms[i].s!==s0))throw Error('pick atoms of one structure');
+  const K=new Set(seed),q=[...seed];while(q.length){const i=q.pop();for(const j of nbr[i])if(!K.has(j)){K.add(j);q.push(j)}}
+  const P=structs[s0],L=[...K].sort((a,b)=>a-b);
+  const r={atoms:L.map(i=>({el:atoms[i].el,label:atoms[i].label,p:atoms[i].p,U:atoms[i].U,aniso:atoms[i].aniso})),fmt:`fragment of ${P.id} (${L.length} atoms)`};
+  const S=addStruct(r,`${P.name} – fragment`,null);sel=[];refresh();status(`Fragment copied to new structure ${S.id}; fit it onto another structure under “Overlay & compare”.`)})};
+const pairKey=()=>{const [i,j]=sel[0]<sel[1]?sel:[sel[1],sel[0]];return i+'-'+j};
+$('#bBond').onclick=()=>{const k=pairKey(),has=bonds.some(b=>b.i+'-'+b.j===k&&!b.dash);edits[k]=has?'none':'solid';sel=[];rebond();renderSel();draw()};
+$('#bDash').onclick=()=>{const k=pairKey(),has=bonds.some(b=>b.i+'-'+b.j===k&&b.dash);edits[k]=has?'none':'dash';sel=[];rebond();renderSel();draw()};
+$('#bAlong').onclick=()=>{tryDo(()=>{lookAlong(sub(pos(sel[0]),pos(sel[1])));center=draw.DR?draw.DR.P(sel[0]):pos(sel[0]);pan=[0,0];draw()})};
+$('#bOverlay').onclick=()=>tryDo(()=>{overlay();const f=structs[+$('#fMob').value].fit;status(`Overlay: RMSD ${f.rmsd.toFixed(3)} Å, Max. D ${f.maxd.toFixed(3)} Å over ${f.n} atom pairs`+(f.inv?' (inverted)':''))});
+$('#fitRes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=+b.closest('[data-fs]').dataset.fs;
+  if(b.dataset.a==='site')siteMeas(k);if(b.dataset.a==='unsite'){meas=meas.filter(m=>!m.auto);refresh()}});
+$('#bUnfit').onclick=()=>{structs.forEach(S=>{S.T={R:I3(),t:[0,0,0],inv:false};S.fit=null});atoms.forEach(setAtomFrame);rebond();needFit=true;refresh()};
+$('#cmpTbl').addEventListener('click',e=>{if(e.target.id==='cmpSame'){st.showSame=!st.showSame;renderCmp();return}const tr_=e.target.closest('[data-cm]');if(!tr_)return;const m=meas.find(x=>x.id===+tr_.dataset.cm);if(!m)return;
+  if(e.target.closest('input,label'))return;
+  if(e.target.closest('[data-a=hide]')){m.show=false;active=null}
+  else if(tr_.classList.contains('adj'))return;
+  else if(!m.show){m.show=true;active=m.id;status('Shown in the viewer – adjust it here or under Measurements; drag its value label to move it')}
+  else if(active!==m.id)active=m.id;else{m.show=false;active=null}
+  renderCmp();renderMeas();draw()});
+$('#cmpTbl').addEventListener('input',e=>{const tr_=e.target.closest('[data-cm]');if(!tr_)return;const m=meas.find(x=>x.id===+tr_.dataset.cm);
+  if(e.target.dataset.a==='ar'){m.ar=+e.target.value;draw()}if(e.target.dataset.a==='flip'){m.flip=e.target.checked;draw()}});
+$('#atomTbl').addEventListener('click',e=>{if(e.target.id==='aAll'){atomAll=!atomAll;renderAtomTbl();return}const tr_=e.target.closest('tr[data-ar]');if(!tr_)return;
+  sel=[tr_.dataset.ar,tr_.dataset.am].filter(x=>x!=='').map(Number);renderSel();draw()});
+$('#atomTbl').addEventListener('change',e=>{if(e.target.id==='aSort'){atomSort=e.target.value;renderAtomTbl()}});
+$('#bAlignV').onclick=()=>{structs.forEach(S=>S.VR=null);needFit=true;draw();status('Views re-aligned')};
+$('#bCmpCopy').onclick=()=>{const rows=cmpRows(),h=['Parameter',...structs.map(S=>`${S.id} ${S.name}`),...(structs.length===2?[`Δ (${structs[1].id}−${structs[0].id})`]:[])];
+  copy([h.join('\t'),...rows.map(r=>[r.name,...r.vals.map(v=>v.t),...(structs.length===2?[r.delta]:[])].join('\t'))].join('\n'),'Comparison table')};
+
+$('#structs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=+b.closest('[data-s]').dataset.s,S=structs[k];
+  if(b.dataset.a==='vis'){S.show=!S.show;sel=sel.filter(r=>!isAtom(r)||atoms[r].s!==k);needFit=true;refresh()}
+  if(b.dataset.a==='del'){removeStruct(k);needFit=true;refresh()}});
+$('#structs').addEventListener('change',e=>{const k=+e.target.closest('[data-s]').dataset.s,S=structs[k],a=e.target.dataset.a;
+  if(a==='col'||a==='pick')S.color=e.target.value;if(a==='sty')S.style=e.target.value;renderStructs();draw()});
+$('#planes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=plane(b.closest('[data-p]').dataset.p);
+  if(b.dataset.a==='del'){const used=meas.filter(m=>m.plane===p.id||m.plane2===p.id).length;planes=planes.filter(x=>x!==p);meas=meas.filter(m=>m.plane!==p.id&&m.plane2!==p.id);
+    if(used)status(`Deleted ${p.id} and ${used} measurement(s) that used it`);refresh();return}
+  if(b.dataset.a==='vis'){p.show=!p.show;refresh();return}
+  const g=(draw.DR||BASE).G(p);R=b.dataset.a==='perp'?orth([g.u,g.v]):orth([g.u,g.n]);center=g.c;pan=[0,0];draw()});
+$('#planes').addEventListener('input',e=>{const a=e.target.dataset.a;if(a!=='rr'&&a!=='rn')return;const row=e.target.closest('[data-p]'),p=plane(row.dataset.p);
+  const v=parseFloat(e.target.value);if(!isFinite(v))return;p.rot=v;row.querySelector(a==='rr'?'[data-a=rn]':'[data-a=rr]').value=v;updVals();draw()});
+const mOf=el=>{const r=el.closest('[data-m]');return r&&meas.find(x=>x.id===+r.dataset.m)};
+$('#meas').addEventListener('click',e=>{const m=mOf(e.target);if(!m)return;const b=e.target.closest('button');
+  if(!b){setActive(m.id);draw();return}
+  if(b.dataset.a==='del'){meas=meas.filter(x=>x!==m);if(active===m.id)active=null}if(b.dataset.a==='vis')m.show=!m.show;if(b.dataset.a==='lr')m.lo=null;refresh()});
+$('#meas').addEventListener('input',e=>{if(e.target.dataset.a!=='ar')return;const m=mOf(e.target);m.ar=+e.target.value;setActive(m.id);draw()});
+$('#meas').addEventListener('change',e=>{const a=e.target.dataset.a,m=mOf(e.target);if(!m||a==='ar')return;
+  if(a==='mode'){m.mode=e.target.value;if(m.mode==='inplane'&&m.ref==null)m.ref=m.refs[1]}
+  if(a==='ref'){const v=e.target.value;m.ref=v==='axis'?'axis':(/^\d+$/.test(v)?+v:v)}
+  if(a==='sgn')m.signed=e.target.checked;if(a==='flip')m.flip=e.target.checked;active=m.id;renderMeas();renderCmp();draw()});
+
+/* settings */
+$$('[data-st]').forEach(el=>{const k=el.dataset.st;if(el.type==='checkbox')el.checked=st[k];else el.value=st[k];
+  el.addEventListener(el.type==='range'?'input':'change',()=>{st[k]=el.type==='checkbox'?el.checked:('n' in el.dataset?+el.value:el.value);
+    $$(`[data-st="${k}"]`).forEach(o=>{if(o!==el){if(o.type==='checkbox')o.checked=el.checked;else o.value=el.value}});
+    saveSt();if(k==='tol')rebond();
+    if((k==='grow'||k==='disorder'||k==='tol')&&structs.some(s=>s.src&&s.src.cif)){reloadAll();return}
+    if(k==='arrange')needFit=true;
+    if(k==='dec'||k==='match'){renderMeas();renderCmp()}
+    draw()})});
+$$('[data-v]').forEach(b=>b.onclick=()=>{if(!atoms.length)return;const v=b.dataset.v;
+  if('xyz'.includes(v)){const e=[0,0,0];e['xyz'.indexOf(v)]=1;lookAlong(e)}else{const Sx=structs.find(s=>s.cell);if(Sx)lookAlong(mv(Sx.T.R,tr(Sx.cell.A)['abc'.indexOf(v)]))}draw()});
+$$('[data-r]').forEach(b=>b.onclick=()=>{const t=rad(+$('#rStep').value)*(b.dataset.r[1]==='-'?-1:1),ax=b.dataset.r[0];R=orth(mm({x:rx,y:ry,z:rz}[ax](t),R));draw()});
+
+/* ---------- interaction ---------- */
+const ptrs=new Map();let drag=null,pinch=null;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:scale};drag=null;return}
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,hit=(draw.pills||[]).slice().reverse().find(p=>x>=p.x&&x<=p.x+p.w&&y>=p.y&&y<=p.y+p.h);
+  drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.shiftKey,moved:0,lab:hit?meas.find(m=>m.id===hit.id):null,sk:null};
+  if(!drag.lab&&!drag.pan&&st.indep&&st.arrange==='side'&&multi()&&draw.S){let best=null;structs.forEach((S,k)=>{if(!S.show)return;let sx=0,n=0;for(let i=S.start;i<S.start+S.n;i++){if(!visible(i))continue;sx+=draw.S(dp[i]).x;n++}
+      if(n){const d=Math.abs(sx/n-x);if(!best||d<best.d)best={k,d}}});if(best)drag.sk=best.k}
+  if(drag.lab){setActive(drag.lab.id);draw()}});
+cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()];scale=pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d;draw();return}
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
+  if(drag.lab){const m=drag.lab;m.lo=[(m.lo?m.lo[0]:0)+dx,(m.lo?m.lo[1]:0)+dy]}
+  else if(drag.pan)pan=[pan[0]+dx,pan[1]+dy];
+  else if(drag.sk!=null){const S=structs[drag.sk],Wr=mm(tr(R),mm(mm(rx(dy*.01),ry(dx*.01)),R));S.VR=orth(mm(Wr,S.VR||I3()));if(drag.moved>4)status(`Rotating ${S.id} on its own – “Re-align views” undoes it`)}
+  else R=orth(mm(rx(dy*.01),mm(ry(dx*.01),R)));draw()});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
+  if(drag&&drag.lab){renderMeas()}
+  else if(drag&&drag.moved<4&&atoms.length&&draw.S){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null;
+    const test=(ref,p,rad0)=>{const s=draw.S(p),rr=rad0*scale*s.f;if(Math.hypot(s.x-x,s.y-y)<=Math.max(rr,6)&&(!best||s.z>best.z))best={ref,z:s.z}};
+    atoms.forEach((a,i)=>{if(visible(i))test(i,dp[i],pickR(i))});cents.forEach(c=>test(c.id,draw.DR.P(c.id),0.16));
+    if(best&&me.on&&isAtom(best.ref)&&!VIEWER){meClick(best.ref)}
+    else if(best&&VIEWER&&isAtom(best.ref)){const i=best.ref;if(st.click==='label')atoms[i].lab=!showLab(i);else if(st.click==='hide')atoms[i].hidden=true;draw()}
+    else if(best&&!VIEWER){const k=sel.indexOf(best.ref);k>=0?sel.splice(k,1):sel.push(best.ref);renderSel();draw()}}
+  drag=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();scale*=Math.exp(-e.deltaY*0.0015);draw()},{passive:false});
+addEventListener('keydown',e=>{if($('#modal').classList.contains('on')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.key==='Escape'){sel=[];renderSel();draw();return}
+  const m=meas.find(x=>x.id===active);if(!m)return;
+  if(e.key==='m'||e.key==='M'){if(hasArc(m)){m.flip=!m.flip;renderMeas();draw()}}
+  else if(e.key===']'||e.key==='['){m.ar=Math.max(0.3,Math.min(4,(m.ar||1)*(e.key===']'?1.15:1/1.15)));renderMeas();draw()}
+  else if(e.key==='0'){m.lo=null;renderMeas();draw()}
+  else if(e.key==='Delete'||e.key==='Backspace'){meas=meas.filter(x=>x!==m);active=null;refresh()}});
+new ResizeObserver(()=>draw()).observe(view);
+$('#bFit').onclick=()=>{if(atoms.length){R=mm(rx(-0.9),ry(0.35));fit();draw()}};
+
+/* ---------- loading ---------- */
+const popt=()=>({grow:st.grow,disorder:st.disorder,tol:st.tol});
+function setSt(k,v){st[k]=v;$$(`[data-st="${k}"]`).forEach(el=>{if(el.type==='checkbox')el.checked=v;else el.value=v})}
+function loadText(t,name,append){
+  if(EVAL&&(append||evalLocked())&&structs.length>=EVAL_MAX_STRUCTS){evalNotice('load');return}
+  let r;try{r=parse(t,popt())}catch(e){status('Could not read '+name+': '+e.message);return}
+  if(!append){resetAll();R=mm(rx(-0.9),ry(0.35))}
+  const S=addStruct(r,name,{text:t,cif:/^\s*data_/m.test(t)});needFit=true;
+  if(S.src.cif&&atoms.some(a=>a.aniso)&&!append)setSt('style','ell');
+  if(append){openCat('overlay');renderStructs();$('#fMob').value=structs.length-1;if(+$('#fRef').value===structs.length-1)$('#fRef').value=0}
+  refresh();const npd=atoms.filter(a=>a.npd).length;
+  status(`${S.id}: ${name} · ${S.n} atoms · ${r.fmt}`+(npd?` · ${npd} non-positive-definite ADP(s) drawn as spheres`:'')+(append?' · added; use “Overlay & compare”':''));
+}
+/* re-read all file-based structures (CIF options changed); keeps transforms, drops measurements */
+function reloadAll(){const old=structs.slice(),keep=old.map((S,k)=>S.src?null:payloadOf(k));resetAll();
+  for(const [k,S] of old.entries()){if(!S.src){const N=addStruct(keep[k],S.name,null);N.color=S.color;N.style=S.style;N.show=S.show;continue}let r;try{r=parse(S.src.text,popt())}catch(e){continue}const N=addStruct(r,S.name,S.src);N.T=S.T;N.color=S.color;N.style=S.style;N.show=S.show;N.fit=null;
+    for(let i=N.start;i<N.start+N.n;i++)setAtomFrame(atoms[i])}
+  rebond();needFit=true;refresh();status('Structures re-read with the new CIF options (measurements and planes were cleared).')}
+let addMode=false;
+$('#bOpen').onclick=()=>{addMode=false;$('#file').click()};
+$('#bAdd').onclick=()=>{addMode=true;$('#file').click()};
+$('#file').onchange=e=>{const fs=[...e.target.files];fs.forEach((f,k)=>f.text().then(t=>loadText(t,f.name,addMode||k>0)));e.target.value=''};
+$('#file').multiple=true;
+view.addEventListener('dragover',e=>{e.preventDefault();view.classList.add('dragging')});
+view.addEventListener('dragleave',()=>view.classList.remove('dragging'));
+view.addEventListener('drop',async e=>{e.preventDefault();view.classList.remove('dragging');const fs=[...e.dataTransfer.files],txt=e.dataTransfer.getData('text/plain'),sh=e.shiftKey;
+  if(!fs.length){dropText(txt,sh);return}
+  for(let k=0;k<fs.length;k++){const t=await fs[k].text();loadText(t,fs[k].name,sh||k>0)}});
+$('#bPaste').onclick=()=>{$('#modal').classList.add('on');$('#ta').focus()};
+$('#mCancel').onclick=()=>$('#modal').classList.remove('on');
+$('#mLoad').onclick=()=>{$('#modal').classList.remove('on');loadText($('#ta').value,'pasted text',false)};
+$('#mAdd').onclick=()=>{$('#modal').classList.remove('on');loadText($('#ta').value,'pasted text',true)};
+
+function exportCanvas(){const W=cv.clientWidth,H=cv.clientHeight,k=st.expScale,o=document.createElement('canvas');o.width=W*k;o.height=H*k;draw(o.getContext('2d'),W,H,k,true);return o}
+$('#bImg').onclick=async()=>{if(EVAL){evalNotice('export');return}try{const o=exportCanvas();await navigator.clipboard.write([new ClipboardItem({'image/png':new Promise(r=>o.toBlob(r,'image/png'))})]);status(`Image (${st.expScale}× resolution) copied to clipboard`)}catch(e){status('Copying the image was refused by the browser: '+e.message)}};
+$('#bSave').onclick=()=>{const o=exportCanvas();o.toBlob(b=>saveFile(baseName()+'_figure.png',b),'image/png')};
+const copy=async(t,what)=>{try{await navigator.clipboard.writeText(t);status(what+' copied to clipboard')}catch(e){status('Clipboard refused: '+e.message)}};
+$('#bCopy').onclick=()=>copy('Measurement\tValue\tNote\n'+meas.map(m=>{const f=fmt(m);return `${mdef(m)}\t${f.t}\t${f.x}`}).join('\n'),'Measurement table');
+const coordS=()=>{const k=sel.find(isAtom)!=null?atoms[sel.find(isAtom)].s:0;return atoms.filter(a=>a.s===k&&!a.hidden)};
+const coordLines=()=>coordS().map(a=>`${a.el.padEnd(3)}${a.p.map(x=>x.toFixed(6).padStart(14)).join('')}`);
+$('#bXyz').onclick=()=>{const L=coordLines();copy(`${L.length}\n${structs[0]?structs[0].name:''}\n${L.join('\n')}\n`,'.xyz coordinates')};
+$('#bGau').onclick=()=>copy(coordLines().join('\n')+'\n','Gaussian coordinate block (add route, title and charge/multiplicity)');
+
+/* ---------- chirality ---------- */
+const DEMO_POX=`27
+methyl(phenyl)propylphosphine oxide
+C -0.4734 0.9647 2.1777
+P -0.1488 -0.1871 0.8348
+O -0.2943 -1.6050 1.3298
+C 1.4222 0.2176 0.1196
+C 1.6951 1.5009 -0.3726
+C 2.9396 1.7962 -0.9323
+C 3.9234 0.8121 -1.0056
+C 3.6644 -0.4675 -0.5198
+C 2.4206 -0.7621 0.0394
+C -1.4407 0.1898 -0.3798
+C -2.8407 -0.2296 0.0527
+C -3.8762 0.0875 -1.0128
+H -0.5143 1.9939 1.8109
+H -1.4268 0.7331 2.6599
+H 0.3164 0.8945 2.9309
+H 0.9405 2.2819 -0.3244
+H 3.1433 2.7944 -1.3119
+H 4.8924 1.0415 -1.4413
+H 4.4295 -1.2377 -0.5754
+H 2.2237 -1.7646 0.4177
+H -1.4227 1.2650 -0.5899
+H -1.1781 -0.3273 -1.3099
+H -3.1101 0.2801 0.9837
+H -2.8541 -1.3041 0.2658
+H -3.9078 1.1616 -1.2217
+H -3.6520 -0.4380 -1.9466
+H -4.8711 -0.2230 -0.6789
+`;
+const DEMO_FCP=`24
+1-chloro-2-methylferrocene
+Fe 0.0000 0.0000 0.0000
+C 1.2080 0.0000 1.6500
+C 2.7080 0.0000 1.6500
+H 3.0681 0.0000 2.6788
+H 3.7461 0.0000 1.3178
+H 1.8265 0.0000 1.0089
+C 0.3733 1.1489 1.6500
+Cl 0.9110 2.8037 1.6500
+C -0.9773 0.7100 1.6500
+H -1.8510 1.3449 1.6500
+C -0.9773 -0.7100 1.6500
+H -1.8510 -1.3449 1.6500
+C 0.3733 -1.1489 1.6500
+H 0.7070 -2.1760 1.6500
+C 0.9773 0.7100 -1.6500
+H 1.8510 1.3449 -1.6500
+C -0.3733 1.1489 -1.6500
+H -0.7070 2.1760 -1.6500
+C -1.2080 0.0000 -1.6500
+H -2.2880 0.0000 -1.6500
+C -0.3733 -1.1489 -1.6500
+H -0.7070 -2.1760 -1.6500
+C 0.9773 -0.7100 -1.6500
+H 1.8510 -1.3449 -1.6500
+`;
+const DEMO_BINOL=`36
+BINOL
+O -0.2235 -2.8513 1.0225
+C -1.1351 -1.8636 0.7498
+C -2.4400 -1.9991 1.2127
+C -3.3684 -0.9945 0.9530
+C -3.0080 0.1524 0.2318
+C -3.9617 1.1547 -0.0144
+C -3.6283 2.3051 -0.7271
+C -2.3355 2.4682 -1.2044
+C -1.3770 1.4801 -0.9683
+C -1.6804 0.3000 -0.2475
+C -0.7267 -0.7301 0.0185
+C 0.6775 -0.6287 -0.4553
+C 1.0260 -1.1488 -1.7179
+O 0.0576 -1.7309 -2.4953
+C 2.3288 -1.0749 -2.2006
+C 3.3153 -0.4726 -1.4244
+C 3.0157 0.0612 -0.1631
+C 4.0277 0.6678 0.6002
+C 3.7555 1.2076 1.8560
+C 2.4663 1.1468 2.3661
+C 1.4503 0.5461 1.6194
+C 1.6909 -0.0110 0.3403
+H -0.6766 -3.5888 1.4589
+H -2.7502 -2.8725 1.7770
+H -4.3850 -1.1143 1.3217
+H -4.9809 1.0454 0.3501
+H -4.3780 3.0701 -0.9091
+H -2.0660 3.3607 -1.7624
+H -0.3744 1.6409 -1.3598
+H 0.4706 -2.1045 -3.2887
+H 2.5928 -1.4749 -3.1741
+H 4.3294 -0.4218 -1.8152
+H 5.0450 0.7244 0.2189
+H 4.5497 1.6726 2.4334
+H 2.2442 1.5634 3.3448
+H 0.4523 0.5145 2.0523
+`;
+const KIND={centre:'stereocentre',pseudo:'pseudo-asymmetric centre',metal:'metal centre (tetrahedral)',ez:'double bond',axial:'chiral axis',planar:'chiral plane',delta:'chelate helicity'};
+function getStereo(){if(!stereoDirty)return stereo;stereo=[];
+  structs.forEach((S,k)=>{const A=[],nb=[];for(let i=0;i<S.n;i++){const g=S.start+i;A.push({el:atoms[g].el,p:atoms[g].p});nb.push(nbr[g].filter(j=>atoms[j].s===k).map(j=>j-S.start))}
+    try{findStereoAll(A,nb).forEach(e=>stereo.push(mapEntry(e,i=>i<0?-1:i+S.start,k)))}catch(x){console.warn(x)}});
+  stereoDirty=false;return stereo}
+function mapEntry(e,f,s){const m=x=>x==null?x:Array.isArray(x)?x.map(m):f(x);
+  return {...e,s,c:m(e.c),metal:m(e.metal),seeds:m(e.seeds),prio:m(e.prio),ring:m(e.ring),pr:m(e.pr),axis:m(e.axis),hi:m(e.hi),edges:m(e.edges)}}
+const lpOf=(c,P)=>{const C=P(c),L=nbr[c].map(j=>unit(sub(P(j),C)));return add(C,mul(unit(L.reduce(add,[0,0,0])),-1.0))};
+const isCentre=e=>e.kind==='centre'||e.kind==='pseudo'||e.kind==='metal';
+function cenOf(e,P){if(e.kind==='ez'||e.kind==='axial')return mul(add(P(e.axis[0]),P(e.axis[1])),.5);if(e.kind==='planar')return avg(e.ring.map(P));return P(e.c)}
+function axisOf(e,P){const C=cenOf(e,P);
+  if(isCentre(e))return sub(e.prio[3]<0?lpOf(e.c,P):P(e.prio[3]),C);
+  if(e.kind==='axial')return sub(P(e.axis[1]),P(e.axis[0]));
+  if(e.kind==='planar')return sub(P(e.metal),C);
+  if(e.kind==='ez')return cross(sub(P(e.hi[0]),P(e.axis[0])),sub(P(e.axis[1]),P(e.axis[0])));
+  const M=e.edges.map(g=>sub(mul(add(P(g[0]),P(g[1])),.5),C));return M.length>=3?cross(sub(M[1],M[0]),sub(M[2],M[0])):cross(M[0],M[1])}
+const tagText=e=>e.kind==='axial'?`(${e.desc}) · (${e.alt})`:e.kind==='delta'?e.desc:`(${e.desc})`;
+const colOf=e=>e.kind==='ez'?'#2aa876':/^[RrΔP]/.test(e.desc)?'#e8503f':'#3d8be0';
+function chirKey(e){return e.kind+':'+[e.c,e.axis,e.ring,e.metal].flat().filter(x=>x!=null).join(',')}
+function placeName(e){const L=i=>lab(i);return isCentre(e)?L(e.c):e.kind==='planar'?`ring ${e.ring.map(i=>atoms[i].label).join('-')} at ${atoms[e.metal].label}`:e.kind==='delta'?L(e.metal):`${L(e.axis[0])}–${atoms[e.axis[1]].label}`}
+function prioText(e){const L=j=>j<0?'lone pair':esc(atoms[j].label);
+  if(isCentre(e)||e.kind==='axial')return e.prio.map((j,n)=>`${n+1} ${L(j)}`).join(' > ')+(e.kind==='axial'?' (near before far)':'');
+  if(e.kind==='planar')return `1 ${L(e.prio[0])} > 2 ${L(e.prio[1])}; Schlögl (view opposite ${esc(atoms[e.metal].label)}): ${e.desc}; CIP pilot-atom convention: ${e.alt}`;
+  if(e.kind==='ez')return `higher priority: ${L(e.hi[0])} and ${L(e.hi[1])}`;
+  return `${e.edges.length} chelate rings (skew-lines convention)`}
+function renderChir(){const box=$('#chirList');if(!box)return;const L=getStereo();
+  box.innerHTML=atoms.length?(L.length?L.map((e,k)=>`<div class="row" data-ci="${k}"><div class="top"><b style="color:${colOf(e)}">${esc(tagText(e))}</b><span class="def" style="color:var(--ink)">${esc(placeName(e))}</span><small class="def" style="flex:none">${KIND[e.kind]}</small></div>
+      <div class="note">${prioText(e)}</div>${e.note?`<div class="note">${esc(e.note)}</div>`:''}${e.uncertain?'<div class="note">priority decided far out in the molecule – please double-check</div>':''}
+      <div class="acts"><button data-a="show">${chirShow.has(chirKey(e))?'Hide details':'Show details'}</button>${e.kind!=='ez'?'<button data-a="cipv">Standard view</button><button data-a="gif" class="needdl">Chirality GIF</button>':''}</div></div>`).join('')
+      :'<span class="empty">No stereo elements found.</span>')
+    +(L.some(e=>e.hNote)?'<p class="small">Some atoms look unsaturated beyond what the bonds explain (missing H or charged atoms?). Multiple bonds are estimated from valences, so check priorities next to such atoms.</p>':''):'';
+  if(framed&&!dlNS)$$('#chirList .needdl').forEach(b=>b.hidden=true)}
+function cipFrame(e,P,R0){const z=mul(unit(axisOf(e,P)),-1);let y=proj(R0[1],z);if(norm(y)<1e-3)y=anyPerp(z);y=unit(y);return [cross(y,z),y,z]}
+function drawChirAnn(c,S,DR,V,e,full,prog,white){const P=DR.P;
+  if(isCentre(e)&&!V[e.c]||e.kind==='planar'&&!e.ring.some(i=>V[i])||e.axis&&!V[e.axis[0]])return;
+  const C=cenOf(e,P),col=colOf(e),sc=S(C);
+  const tag=(t,x,y,fs)=>{c.font=`700 ${fs}px "IBM Plex Sans",sans-serif`;const w=c.measureText(t).width+10;c.fillStyle=white?'rgba(255,255,255,.92)':'rgba(12,16,22,.85)';c.strokeStyle=col;c.lineWidth=1.5;c.beginPath();c.roundRect(x-w/2,y-fs*.75,w,fs*1.5,5);c.fill();c.stroke();c.fillStyle=col;c.textAlign='center';c.textBaseline='middle';c.fillText(t,x,y+.5)};
+  const seg=(p,q,w,dash)=>{const a=S(p),b=S(q);c.strokeStyle=col;c.lineWidth=w;c.setLineDash(dash?[4,4]:[]);c.lineCap='round';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke();c.setLineDash([])};
+  const num=(q,k,j)=>{const s=S(q),dx=s.x-sc.x,dy=s.y-sc.y,L=Math.hypot(dx,dy)||1,off=(j>=0?pickR(j)*scale*s.f:4)+12,x=s.x+dx/L*off,y=s.y+dy/L*off;
+    c.fillStyle=col;c.beginPath();c.arc(x,y,10,0,7);c.fill();c.fillStyle='#fff';c.font='700 12px "IBM Plex Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(k,x,y+.5)};
+  const arcArrow=(o,n,u0,sweep,rr)=>{if(Math.abs(sweep)<1)return;const e1=unit(u0),e2=cross(n,e1),pt=t=>S(add(o,mul(add(mul(e1,Math.cos(t)),mul(e2,Math.sin(t))),rr)));
+    c.strokeStyle=col;c.lineWidth=3;c.lineCap='round';c.beginPath();for(let i=0;i<=40;i++){const q=pt(rad(sweep*i/40));i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)}c.stroke();
+    const q1=pt(rad(sweep)),q0=pt(rad(sweep-Math.sign(sweep)*6)),dx=q1.x-q0.x,dy=q1.y-q0.y,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+    c.fillStyle=col;c.beginPath();c.moveTo(q1.x+ux*9,q1.y+uy*9);c.lineTo(q1.x-uy*6,q1.y+ux*6);c.lineTo(q1.x+uy*6,q1.y-ux*6);c.closePath();c.fill()};
+  if(full){
+    if(isCentre(e)||e.kind==='axial'){const Q=e.prio.map(j=>j<0?lpOf(e.c,P):P(j));
+      if(e.kind==='axial')seg(P(e.axis[0]),P(e.axis[1]),3,true);
+      if(isCentre(e)&&e.prio[3]<0){seg(C,Q[3],1.5,true);const s2=S(Q[3]);c.fillStyle=col;c.font='600 12px "IBM Plex Sans",sans-serif';c.textAlign='center';c.fillText('LP',s2.x,s2.y-10)}
+      if(prog>0){const n=unit(axisOf(e,P)),u=[0,1,2].map(k=>proj(sub(Q[k],C),n)),rr=0.62*(norm(u[0])+norm(u[1])+norm(u[2]))/3,
+          h=isCentre(e)?[0,1,2].reduce((s,k)=>s+dot(sub(Q[k],C),n),0)/3*0.55:0,sg=dot(n,cross(sub(u[1],u[0]),sub(u[2],u[0])))>0?1:-1;
+        arcArrow(add(C,mul(n,h)),n,rotv(unit(u[0]),n,sg*18),sg*222*prog,rr)}
+      Q.forEach((q,k)=>num(q,k+1,e.prio[k]))}
+    else if(e.kind==='planar'){const R_=e.ring.map(P);R_.forEach((p,k)=>seg(p,R_[(k+1)%R_.length],2,true));
+      if(prog>0){const n=unit(sub(P(e.metal),C)),u0=sub(P(e.pr[0]),C),u1=sub(P(e.pr[1]),C),sw=sang(u0,u1,n);arcArrow(C,n,u0,sw*prog,norm(u0)*0.62)}
+      e.prio.forEach((j,k)=>num(P(j),k+1,j))}
+    else if(e.kind==='ez'){seg(P(e.axis[0]),P(e.axis[1]),5,false);seg(P(e.hi[0]),P(e.hi[1]),1.5,true);e.hi.forEach(j=>num(P(j),1,j))}
+    else if(e.kind==='delta'){e.edges.forEach(g=>seg(P(g[0]),P(g[1]),5,false))}}
+  tag(tagText(e),sc.x,sc.y-((isCentre(e)?pickR(e.c):0.3)*scale*sc.f+16),full?15:12)}
+function chirSubset(e){const mode=$('#cDepth').value,k=e.s,K=new Set(e.seeds);
+  if(mode==='mol'){for(let i=structs[k].start;i<structs[k].start+structs[k].n;i++)K.add(i);return K}
+  if(mode==='picked'){sel.filter(isAtom).forEach(i=>{if(atoms[i].s===k)K.add(i)});(e.prio||[]).forEach(j=>{if(j>=0)K.add(j)});return K}
+  let fr=[...e.seeds];for(let d=0;d<+mode;d++){const nx=[];fr.forEach(i=>nbr[i].forEach(j=>{if(!K.has(j)){K.add(j);nx.push(j)}}));fr=nx}return K}
+function axisAngle(Q){const t=Math.max(-1,Math.min(1,(Q[0][0]+Q[1][1]+Q[2][2]-1)/2)),A=Math.acos(t),s=Math.sin(A);
+  if(s<1e-4)return null;return {ax:mul([Q[2][1]-Q[1][2],Q[0][2]-Q[2][0],Q[1][0]-Q[0][1]],1/(2*s)),A}}
+function caption(e,e2){const n=placeName(e),cw=/^[RrΔ]/.test(e.desc);let t;
+  if(isCentre(e))t=`${n} is (${e.desc})${e.kind==='pseudo'?' – pseudo-asymmetric, decided by R > S (rule 5)':''}: 1 > 2 > 3 run ${cw?'clockwise':'counter-clockwise'} with 4 (${e.prio[3]<0?'lone pair':atoms[e.prio[3]].label}) pointing away`;
+  else if(e.kind==='axial')t=`Axis ${n}: (${e.desc}) = (${e.alt}). Viewed along the axis, near groups 1, 2 rank before far groups 3, 4; 1 → 2 → 3 runs ${cw?'clockwise':'counter-clockwise'}`;
+  else if(e.kind==='planar')t=`${n}: (${e.desc}) by Schlögl's rule – viewed from the side opposite ${atoms[e.metal].label}, 1 → 2 runs ${cw?'clockwise':'counter-clockwise'}. CIP pilot-atom convention: (${e.alt})`;
+  else t=`${n}: ${e.desc} – the chelate rings form a ${e.desc==='Δ'?'right':'left'}-handed helix (IUPAC skew-lines convention)`;
+  return t+(e2?` · mirror image: ${tagText(e2)}`:'')}
+let chirBusy=false;
+async function chirGif(e){if(chirBusy||gifBusy)return;chirBusy=true;
+  const tag0=tagN,save={hid:atoms.map(a=>a.hidden),show:structs.map(s=>s.show),R:R.map(r=>r.slice()),center:center.slice(),scale,pan:pan.slice(),arr:st.arrange,legend:st.legend,sel,act:active,mlab:st.mlab};
+  let tmp=-1;
+  try{const fps=+$('#gFps').value,sp=Math.max(1,+$('#gSpd').value||45),spin=+$('#cSpin').value||360,k0=+$('#gSize').value,mirror=$('#cMirror').checked,k=e.s,AP=i=>atoms[i].p;
+    const K=chirSubset(e);structs.forEach((S,j)=>S.show=j===k);atoms.forEach((a,i)=>{if(a.s===k)a.hidden=!K.has(i)});sel=[];active=null;st.mlab=false;
+    const Rc=cipFrame(e,AP,R),C0w=cenOf(e,AP);let e2=null;
+    if(mirror){const L=[...K].sort((x,y)=>x-y),n=Rc[0],Mr=[0,1,2].map(i=>[0,1,2].map(j=>(i===j?1:0)-2*n[i]*n[j]));
+      const S2=addStruct({atoms:L.map(i=>({el:atoms[i].el,label:atoms[i].label,p:sub(atoms[i].p,mul(n,2*dot(sub(atoms[i].p,C0w),n))),U:atoms[i].U?mm(mm(Mr,atoms[i].U),Mr):null,aniso:atoms[i].aniso})),fmt:'mirror image'},'mirror image',null);
+      tmp=structs.length-1;S2.color=structs[k].color;S2.style=structs[k].style;const map=new Map(L.map((g,q)=>[g,S2.start+q]));
+      e2=mapEntry(e,i=>i<0?-1:map.get(i),tmp);e2.desc=FLIP[e.desc]||e.desc;if(e.alt)e2.alt=FLIP[e.alt]||e.alt}
+    const rad1=Math.max(...[...K].map(i=>norm(sub(atoms[i].p,C0w))))+1.3;
+    chirSlots=[{k,e,x:e2?-rad1-0.6:0},...(e2?[{k:tmp,e:e2,x:rad1+0.6}]:[])];chirSlots.anchor=C0w.slice();
+    st.arrange='chir';st.legend=false;
+    const W0=cv.clientWidth,H0=cv.clientHeight,R0=save.R,s0=save.scale,cen=chirSlots.anchor,s1=Math.min(W0*0.46/(e2?2*rad1+0.6:rad1),H0*0.40/rad1);
+    let W=Math.round(W0*k0),H=Math.round(H0*k0);const lim=1400/Math.max(W,H);if(lim<1){W=Math.round(W*lim);H=Math.round(H*lim)}const scl=W/W0;
+    const o=document.createElement('canvas');o.width=W;o.height=H;const c2=o.getContext('2d',{willReadFrequently:true}),frames=[];
+    const aa=axisAngle(mm(Rc,tr(R0))),nA=Math.round(fps*1.2),nB=Math.round(fps*1.5),nC=Math.max(2,Math.round(spin/sp*fps)),nD=Math.round(fps*0.6);
+    chirCap=caption(e,e2);
+    const frame=async(Rf,scF,prog)=>{R=Rf;center=cen;scale=scF;pan=[0,0];chirOv=[{e,prog},...(e2?[{e:e2,prog}]:[])];draw(c2,W0,H0,scl,true);frames.push(c2.getImageData(0,0,W,H).data.slice());
+      if(frames.length%6===0){status(`Rendering chirality GIF frame ${frames.length}/${nA+nB+nC+nD}…`);await new Promise(r=>setTimeout(r,0))}};
+    for(let f=0;f<nA;f++){const t=f/(nA-1),ease=t*t*(3-2*t);await frame(aa?mm(rotMat(aa.ax,aa.A*ease),R0):Rc,s0+(s1-s0)*ease,0)}
+    for(let f=0;f<nB;f++)await frame(Rc,s1,(f+1)/nB);
+    for(let f=0;f<nC;f++)await frame(mm(rz(rad(spin*f/nC)),Rc),s1,1);
+    for(let f=0;f<nD;f++)await frame(Rc,s1,1);
+    status('Encoding GIF…');await new Promise(r=>setTimeout(r,20));
+    const blob=gifEncode(frames,W,H,Math.max(2,Math.round(100/fps)),st.transp);
+    const nm=`${baseName()}_${placeName(e).replace(/[^\w]+/g,'_').slice(0,30)}_${(e.desc||'').replace('Δ','Delta').replace('Λ','Lambda')}_chirality.gif`;
+    chirOv=null;chirCap='';chirSlots=null;if(tmp>=0){removeStruct(tmp);tmp=-1}
+    status(`Chirality GIF ready: ${frames.length} frames, ${(blob.size/1e6).toFixed(1)} MB`);await saveFile(nm,blob)}
+  catch(err){status('Chirality GIF: '+err.message)}
+  finally{chirOv=null;chirCap='';chirSlots=null;if(tmp>=0)removeStruct(tmp);atoms.forEach((a,i)=>a.hidden=save.hid[i]);structs.forEach((S,j)=>S.show=save.show[j]);
+    R=save.R;center=save.center;scale=save.scale;pan=save.pan;st.arrange=save.arr;st.legend=save.legend;sel=save.sel;active=save.act;st.mlab=save.mlab;tagN=tag0;chirBusy=false;refresh()}}
+function rotMat(ax,A){return tr([[1,0,0],[0,1,0],[0,0,1]].map(v=>rotv(v,unit(ax),deg(A))))}
+$('#chirSec').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const row=b.closest('[data-ci]');if(!row)return;const en=getStereo()[+row.dataset.ci];
+  if(b.dataset.a==='show'){const kk=chirKey(en);chirShow.has(kk)?chirShow.delete(kk):chirShow.add(kk);renderChir();draw()}
+  if(b.dataset.a==='cipv'){const P=(draw.DR||BASE).P;R=cipFrame(en,P,R);center=cenOf(en,P);pan=[0,0];chirShow.add(chirKey(en));renderChir();draw()}
+  if(b.dataset.a==='gif')chirGif(en)});
+function demoChirXYZ(xyz,name,msg){loadText(xyz,name,false);setSt('labels','nonH');const e=getStereo().find(x=>x.kind!=='ez');
+  if(e){chirShow.add(chirKey(e));R=cipFrame(e,i=>atoms[i].p,R);needFit=false;fit();center=cenOf(e,i=>atoms[i].p)}openCat('chir');refresh();status(msg)}
+
+/* ---------- animated GIF ---------- */
+let gifBusy=false;
+async function exportGif(){if(gifBusy||!atoms.length)return;gifBusy=true;$('#bGif').disabled=true;
+  try{const axis=$('#gAxis').value,A=+$('#gAng').value||360,sp=Math.max(1,+$('#gSpd').value||45),fps=+$('#gFps').value,rock=$('#gRock').checked,k=+$('#gSize').value;
+    let W=Math.round(cv.clientWidth*k),H=Math.round(cv.clientHeight*k);const lim=1400/Math.max(W,H);if(lim<1){W=Math.round(W*lim);H=Math.round(H*lim)}
+    const sc=W/cv.clientWidth;let n=Math.max(2,Math.round(A/sp*fps));if(n>480)throw Error(`that is ${n} frames – lower the angle, raise the speed or lower fps (max 480)`);
+    let ang=[...Array(n)].map((_,i)=>A*i/(Math.abs(A)>=360?n:n-1));if(rock)ang=ang.concat(ang.slice(1,-1).reverse());
+    const R0=R.map(r=>r.slice()),C0=center.slice();let Rw=null;
+    if(axis==='bond'){const p=sel.filter(isAtom);if(p.length!==2)throw Error('pick two atoms (A→B) to rotate about that bond');const DR=draw.DR;const d=unit(sub(DR.P(p[1]),DR.P(p[0])));center=mul(add(DR.P(p[0]),DR.P(p[1])),.5);Rw=t=>tr([[1,0,0],[0,1,0],[0,0,1]].map(e=>rotv(e,d,t)))}
+    const o=document.createElement('canvas');o.width=W;o.height=H;const c2=o.getContext('2d',{willReadFrequently:true}),frames=[],s0=sel;sel=[];
+    for(let f=0;f<ang.length;f++){const t=ang[f];
+      R=axis==='bond'?mm(R0,Rw(t)):orth(mm({x:rx,y:ry,z:rz}[axis](rad(t)),R0));
+      draw(c2,cv.clientWidth,cv.clientHeight,sc,true);frames.push(c2.getImageData(0,0,W,H).data.slice());
+      if(f%6===0){status(`Rendering GIF frame ${f+1}/${ang.length}…`);await new Promise(r=>setTimeout(r,0))}}
+    R=R0;center=C0;sel=s0;draw();status('Encoding GIF…');await new Promise(r=>setTimeout(r,20));
+    const blob=gifEncode(frames,W,H,Math.max(2,Math.round(100/fps)),st.transp);
+    status(`GIF ready: ${ang.length} frames, ${W}×${H}, ${(blob.size/1e6).toFixed(1)} MB`);await saveFile(baseName()+'_rotation.gif',blob)}
+  catch(e){status('GIF export: '+e.message)}finally{gifBusy=false;$('#bGif').disabled=false}}
+function gifInfo(){const A=+$('#gAng').value||360,sp=Math.max(1,+$('#gSpd').value||45),fps=+$('#gFps').value,n=Math.round(A/sp*fps)*($('#gRock').checked?2:1);
+  $('#gInfo').textContent=`${n} frames · ${(A/sp*($('#gRock').checked?2:1)).toFixed(1)} s per loop`}
+$$('#gAng,#gSpd,#gFps,#gRock,#gAxis').forEach(el=>el.addEventListener('input',gifInfo));
+$('#bGif').onclick=exportGif;
+
+/* ---------- session (for interactive exports) ---------- */
+function session(){return {v:1,st:{...st},R,center,scale,pan,W:cv.clientWidth,H:cv.clientHeight,cnt,tagN,edits,cents,planes,meas,
+  structs:structs.map(S=>({id:S.id,name:S.name,start:S.start,n:S.n,cell:S.cell,T:S.T,VR:S.VR||null,color:S.color,style:S.style,show:S.show,fmt:S.fmt,
+    fit:S.fit?{...S.fit,devMap:[...S.fit.devMap]}:null})),
+  atoms:atoms.map(a=>({el:a.el,label:a.label,p0:a.p0,U0:a.U0,aniso:a.aniso,hidden:a.hidden,s:a.s,lab:a.lab}))}}
+function restore(J){resetAll();Object.assign(st,J.st);$$('[data-st]').forEach(el=>{const k=el.dataset.st;if(k in st){if(el.type==='checkbox')el.checked=st[k];else el.value=st[k]}});
+  structs=J.structs.map(S=>({...S,src:null,fit:S.fit?{...S.fit,devMap:new Map(S.fit.devMap)}:null}));
+  atoms=J.atoms.map(a=>({...a,lab:a.lab==null?undefined:a.lab}));atoms.forEach(setAtomFrame);
+  edits=J.edits||{};cents=J.cents||[];planes=J.planes||[];meas=J.meas||[];cnt=J.cnt;tagN=J.tagN;rebond();
+  R=J.R;center=J.center;pan=J.pan;const f=Math.min(cv.clientWidth,cv.clientHeight)/Math.max(1,Math.min(J.W,J.H));scale=J.scale*(isFinite(f)&&f>0?f:1);needFit=false;
+  $$('.cifonly').forEach(b=>b.disabled=!structs.some(s=>s.cell));refresh()}
+function exportHtml(viewer){if(!atoms.length)return;
+  const doc=TEMPLATE.cloneNode(true);doc.removeAttribute('data-theme');
+  doc.querySelectorAll('script').forEach(s=>{if(s.id!=='app')s.remove()});
+  const js=document.createElement('script');js.type='application/json';js.id='session';js.textContent=JSON.stringify(session()).replace(/</g,'\\u003c');
+  doc.querySelector('#app').before(js);
+  if(viewer)doc.setAttribute('data-viewer','');else doc.removeAttribute('data-viewer');
+  const t=doc.querySelector('title');if(t)t.textContent=(structs[0]?structs[0].name:'Molecule')+(viewer?' – 3D viewer':' – Angle Workbench');
+  const html='<!DOCTYPE html>\n'+doc.outerHTML;
+  saveFile(baseName()+(viewer?'_3D_viewer.html':'_workbench.html'),new Blob([html],{type:'text/html'}))}
+$('#bHtmlV').onclick=()=>exportHtml(true);$('#bHtmlW').onclick=()=>exportHtml(false);
+
+/* ---------- viewer bar (exported interactive file) ---------- */
+function renderVbar(){if(!VIEWER)return;const t=$('#vTitle');if(t)t.textContent=structs.map(s=>s.name).join(' / ');
+  $('#vStructs').innerHTML=multi()?structs.map((S,k)=>`<label class="ck"><input type="checkbox" data-vs="${k}"${S.show?' checked':''}> ${esc(S.id)} ${esc(S.name)}</label>`).join(''):''}
+if(VIEWER){$('#vStructs').addEventListener('change',e=>{const k=+e.target.dataset.vs;structs[k].show=e.target.checked;draw()});
+  $('#vReset').onclick=()=>{atoms.forEach(a=>{a.hidden=false;a.lab=undefined});draw()};
+  $('.hint').textContent='drag: rotate · shift/right-drag: pan · wheel/pinch: zoom · click an atom: '+'toggle its label / hide it (see toolbar)'}
+
+/* ---------- atom-mapping editor ---------- */
+function meClick(i){const s=atoms[i].s;if(s!==me.ref&&s!==me.mob)return;
+  if(me.mode!=='pair'){const isA=me.mode==='gA',G=isA?me.gA:me.gB;if(s!==(isA?me.ref:me.mob)){status(`That atom is in ${structs[s].id}; switch to Subgroup ${isA?'B':'A'} for it`);return}G.has(i)?G.delete(i):G.add(i);renderMe();draw();return}
+  const k=me.pairs.findIndex(p=>p[0]===i||p[1]===i);
+  if(me.pend==null&&k>=0){me.pairs.splice(k,1);renderMe();draw();status('Pair removed');return}
+  if(me.pend==null||atoms[me.pend].s===s){me.pend=i;draw();status(`${lab(i)} chosen – now click its partner in ${structs[s===me.ref?me.mob:me.ref].id}`);return}
+  const r0=s===me.ref?i:me.pend,m0=s===me.mob?i:me.pend;me.pairs=me.pairs.filter(p=>p[0]!==r0&&p[1]!==m0);me.pairs.push([r0,m0]);me.pend=null;renderMe();draw();
+  status(`Paired ${lab(r0)} ↔ ${lab(m0)} · ${me.pairs.length} pairs`)}
+const meInG=(r0,m0)=>(!me.gA.size||me.gA.has(r0))&&(!me.gB.size||me.gB.has(m0));
+function meStart(){if(structs.length<2)throw Error('load two structures first');const r0=+$('#fRef').value,m0=+$('#fMob').value;if(r0===m0)throw Error('choose two different structures under Overlay');
+  if(me.ref!==r0||me.mob!==m0){me.pairs=[];me.gA.clear();me.gB.clear()}me.ref=r0;me.mob=m0;me.on=true;me.pend=null;sel=[];
+  structs.forEach((S,k)=>S.show=(k===r0||k===m0));setArrange('side');setSt('indep',true);needFit=true;refresh();renderMe();status('Mapping editor: click an atom in '+structs[r0].id+', then its partner in '+structs[m0].id)}
+function renderMe(){if(!$('#mePairs'))return;$('#meOn').textContent=me.on?'Stop editor':'Start mapping editor';$('#meDone').disabled=me.pairs.length<3;
+  $$('#meMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===me.mode));$('[data-me=h]').textContent='H: '+(me.H?'on':'off');
+  $('#meHelp').textContent={pair:'Click an atom in the reference, then its partner in the moving structure (either order). Click a paired atom to unpair it.',gA:'Click atoms of the reference to add/remove them from subgroup A (cyan rings). Empty = whole molecule.',gB:'Click atoms of the moving structure to add/remove them from subgroup B (magenta rings). Empty = whole molecule.'}[me.mode];
+  const L=i=>esc(atoms[i]?atoms[i].label:'?');
+  $('#mePairs').innerHTML=me.pairs.length||me.gA.size||me.gB.size?`<p class="small">${me.pairs.length} pairs · subgroup A: ${me.gA.size||'whole'} · subgroup B: ${me.gB.size||'whole'}</p>`+(me.pairs.length?`<table class="clk atoms"><thead><tr><th>#</th><th>${esc(structs[me.ref]?structs[me.ref].id:'A')}</th><th>${esc(structs[me.mob]?structs[me.mob].id:'B')}</th><th></th><th></th></tr></thead><tbody>${me.pairs.map(([r0,m0],k)=>`<tr data-mp="${k}"><td>${k+1}</td><td>${L(r0)}</td><td>${L(m0)}</td><td>${atoms[r0].el!==atoms[m0].el?'<span class="bdg" style="background:#ff9f1c">⇄ element</span>':''}</td><td><button data-a="rm" style="min-height:24px;font-size:12px" aria-label="remove pair">×</button></td></tr>`).join('')}</tbody></table>`:''):'<p class="small">No pairs yet.</p>'}
+$('#meOn').onclick=()=>tryDo(()=>{if(me.on){me.on=false;me.pend=null;renderMe();draw();status('Mapping editor closed')}else meStart()});
+$('#meMode').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;me.mode=b.dataset.m;me.pend=null;renderMe();draw()});
+$('#mePairs').addEventListener('click',e=>{const b=e.target.closest('[data-a=rm]');const tr_=e.target.closest('[data-mp]');if(!tr_)return;const k=+tr_.dataset.mp;
+  if(b){me.pairs.splice(k,1);renderMe();draw()}else{sel=me.pairs[k].slice();renderSel();draw()}});
+$$('[data-me]').forEach(b=>b.onclick=()=>tryDo(()=>{const v=b.dataset.me;if(v==='h'){me.H=!me.H;renderMe();return}if(!me.on)meStart();
+  if(v==='clr'){me.pairs=[];me.pend=null}
+  else if(v==='label'||v==='order'){const save=st.match;st.match=v;corr.sub=true;const M=corr(me.ref,me.mob);corr.sub=false;st.match=save;
+    const add_=[...M].filter(([r0,m0])=>(me.H||atoms[r0].el!=='H'&&atoms[m0].el!=='H')&&meInG(r0,m0)&&!me.pairs.some(p=>p[0]===r0||p[1]===m0));me.pairs.push(...add_);status(`${add_.length} pairs added from ${v==='label'?'labels':'atom order'}`)}
+  else if(v==='fit'){const S=structs[me.mob];if(!S.fit||S.fit.refK!==me.ref)throw Error('no overlay of these two structures yet');me.pairs=S.fit.pairs.filter(([r0,m0])=>meInG(r0,m0)).map(p=>p.slice())}
+  else if(v==='auto'){if(me.pairs.length<3)throw Error('make at least 3 pairs first');
+    const F=superpose(me.pairs.map(([,m0])=>atoms[m0].p),me.pairs.map(([r0])=>atoms[r0].p)),T=x=>add(mv(F.R,x),F.t),pr=new Set(me.pairs.map(p=>p[0])),pm=new Set(me.pairs.map(p=>p[1])),cand=[];
+    const A=structs[me.ref],B=structs[me.mob],okH=i=>me.H||atoms[i].el!=='H';
+    for(let m0=B.start;m0<B.start+B.n;m0++){if(pm.has(m0)||!okH(m0)||me.gB.size&&!me.gB.has(m0))continue;const q=T(atoms[m0].p);
+      for(let r0=A.start;r0<A.start+A.n;r0++){if(pr.has(r0)||!okH(r0)||me.gA.size&&!me.gA.has(r0))continue;const df=atoms[r0].el!==atoms[m0].el,d=norm(sub(atoms[r0].p,q));if(d<(df?0.8:1.2))cand.push([d+(df?0.5:0),r0,m0])}}
+    cand.sort((x,y)=>x[0]-y[0]);let n=0;for(const [,r0,m0] of cand)if(!pr.has(r0)&&!pm.has(m0)){pr.add(r0);pm.add(m0);me.pairs.push([r0,m0]);n++}
+    status(`Auto-paired ${n} more atoms (fit on your pairs: RMSD ${F.rmsd.toFixed(3)} Å)`)}
+  else{const [g,act]=v.split('-'),G=g==='gA'?me.gA:me.gB,S=structs[g==='gA'?me.ref:me.mob];
+    if(act==='clr')G.clear();if(act==='all')for(let i=S.start;i<S.start+S.n;i++)G.add(i);if(act==='grow')[...G].forEach(i=>nbr[i].forEach(j=>{if(atoms[j].s===atoms[i].s)G.add(j)}));
+    if(act!=='clr')me.mode=g}
+  renderMe();draw()}));
+$('#meDone').onclick=()=>tryDo(()=>{$('#fPair').value='manual';$('#fRef').value=me.ref;$('#fMob').value=me.mob;me.on=false;me.pend=null;structs.forEach(S=>S.show=true);overlay();
+  const f=structs[me.mob].fit;renderMe();openCat('compare');status(`Overlay with your ${f.n} pairs: RMSD ${f.rmsd.toFixed(3)} Å over the ${f.nFit} fit atoms`)});
+
+/* ---------- interface: dock, panels, overview, search ---------- */
+const catsEl=$$('#panels .cat');
+function uiInsets(){if(VIEWER)return {l:0,r:0,t:52,b:0};const mob=innerWidth<=700,op=catsEl.find(c=>c.classList.contains('open'));
+  return mob?{l:0,r:0,t:56,b:72+(op?op.offsetHeight:0)}:{l:72,r:op?op.offsetWidth+20:0,t:60,b:0}}
+function onCatOpen(k){if(k==='map')renderMe();if(k==='compare')renderCmp()}
+function openCat(k,toggle){const ov=document.body.classList.contains('ov');if(ov)exitOv();const c=$(`#panels .cat[data-cat="${k}"]`);if(!c)return;const was=c.classList.contains('open');
+  catsEl.forEach(x=>x.classList.remove('open'));$$('.dock button').forEach(b=>b.classList.remove('on'));
+  if(toggle&&was&&!ov)return;c.classList.add('open');const db=$(`.dock [data-open="${k}"]`);if(db)db.classList.add('on');onCatOpen(k);draw()}
+function closeCats(){catsEl.forEach(x=>x.classList.remove('open'));$$('.dock button').forEach(b=>b.classList.remove('on'));draw()}
+$$('.dock [data-open]').forEach(b=>b.onclick=()=>openCat(b.dataset.open,true));
+catsEl.forEach(c=>{c.querySelector('h2 .x').onclick=e=>{e.stopPropagation();closeCats()};
+  c.querySelector('h2').addEventListener('click',e=>{if(document.body.classList.contains('ov')&&!e.target.closest('button,select,input,label'))openCat(c.dataset.cat)})});
+function layoutOv(){const P=$('#panels'),I=$('#ovInner'),W=P.clientWidth,H=P.clientHeight;
+  for(let z=1;z>=0.3;z-=0.03){const w=W/z,cols=Math.max(1,Math.floor((w+14)/(340+14)));I.style.width=w+'px';I.style.columnCount=cols;I.style.transform=`scale(${z})`;if(I.scrollHeight*z<=H+1)break}}
+function enterOv(){closeCats();closePal();document.body.classList.add('ov');$('#bOv').classList.add('on');layoutOv()}
+function exitOv(){document.body.classList.remove('ov');$('#bOv').classList.remove('on');const I=$('#ovInner');I.style.width='';I.style.columnCount='';I.style.transform=''}
+$('#bOv').onclick=()=>document.body.classList.contains('ov')?exitOv():enterOv();
+addEventListener('resize',()=>{if(document.body.classList.contains('ov'))layoutOv()});
+let pIdx=[],pHits=[],pSel=0;
+function buildIdx(){pIdx=[];catsEl.forEach(c=>{const k=c.dataset.cat,ct=c.querySelector('.ttl').lastChild.textContent.trim();pIdx.push({t:ct+' panel',k,ct,el:c.querySelector('h2')});
+  c.querySelectorAll('button:not(.x),select,input,label.ck').forEach(el=>{if(el.closest('#structs,#planes,#meas,#chirList,#cmpTbl,#atomTbl,#fitRes,#mePairs,#sel'))return;if(el.matches('input[type=checkbox]')&&el.closest('label.ck'))return;
+    let t='';if(el.matches('label.ck'))t=el.textContent;else if(el.matches('button'))t=el.textContent+(el.title?' – '+el.title:'');
+    else{t=el.getAttribute('aria-label')||'';const box=el.closest('.form>*');if(box&&box.previousElementSibling&&box.previousElementSibling.tagName==='SPAN')t=box.previousElementSibling.textContent+' '+t;
+      const fl=el.closest('.fld');if(fl&&!t.trim())t=fl.firstChild&&fl.firstChild.textContent||'';if(el.matches('select'))t+=' ('+[...el.options].map(o=>o.text).slice(0,4).join(', ')+')'}
+    t=t.replace(/\s+/g,' ').trim();if(t)pIdx.push({t,k,ct,el})})})}
+function renderPal(){const q=$('#pq').value.toLowerCase().split(/\s+/).filter(Boolean);
+  pHits=q.length?pIdx.filter(x=>q.every(w=>(x.t+' '+x.ct).toLowerCase().includes(w))).slice(0,14):pIdx.filter(x=>/ panel$/.test(x.t));pSel=Math.min(pSel,Math.max(0,pHits.length-1));
+  $('#pres').innerHTML=pHits.map((x,i)=>`<li class="${i===pSel?'sel':''}" data-pi="${i}">${esc(x.t.slice(0,90))}<small>${esc(x.ct)}</small></li>`).join('')||'<li>No match</li>'}
+function openPal(){exitOv();buildIdx();$('#palette').classList.add('on');$('#pq').value='';pSel=0;renderPal();$('#pq').focus();requestAnimationFrame(()=>$('#pq').focus())}
+function closePal(){$('#palette').classList.remove('on')}
+function goPal(i){const x=pHits[i];if(!x)return;closePal();openCat(x.k);setTimeout(()=>{x.el.scrollIntoView({block:'center',behavior:'smooth'});x.el.classList.add('pulse');setTimeout(()=>x.el.classList.remove('pulse'),2900);
+  if(x.el.matches('input,select'))x.el.focus()},140)}
+$('#pq').addEventListener('input',()=>{pSel=0;renderPal()});
+$('#pq').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){pSel=Math.min(pSel+1,pHits.length-1);renderPal();e.preventDefault()}else if(e.key==='ArrowUp'){pSel=Math.max(pSel-1,0);renderPal();e.preventDefault()}else if(e.key==='Enter')goPal(pSel)});
+$('#pres').addEventListener('click',e=>{const li=e.target.closest('[data-pi]');if(li)goPal(+li.dataset.pi)});
+$('#bSearch').onclick=e=>{e.stopPropagation();openPal()};
+addEventListener('keydown',e=>{const pal=$('#palette').classList.contains('on'),inField=/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();pal?closePal():openPal();e.stopImmediatePropagation();return}
+  if(e.key==='/'&&!inField&&!pal){e.preventDefault();openPal();e.stopImmediatePropagation();return}
+  if(e.key==='F3'||((e.ctrlKey||e.metaKey)&&e.key==='ArrowUp')){e.preventDefault();$('#bOv').click();e.stopImmediatePropagation();return}
+  if(e.key==='Escape'){if(pal){closePal();e.stopImmediatePropagation();return}if(document.body.classList.contains('ov')){exitOv();e.stopImmediatePropagation();return}
+    if(me.on&&me.pend!=null){me.pend=null;draw();e.stopImmediatePropagation();return}
+    if(!sel.length&&catsEl.some(c=>c.classList.contains('open'))){closeCats();e.stopImmediatePropagation();return}}},true);
+document.addEventListener('click',e=>{if($('#palette').classList.contains('on')&&!e.target.closest('#palette,#bSearch'))closePal()});
+/* ---------- glyph layer ---------- */
+const catName=c=>c.querySelector('.ttl').lastChild.textContent.trim();
+const GLY={structs:'fc',select:'⌖',overlay:'≋',map:'↦',compare:'Δ',chir:'χ',build:'Ct',measure:'∠',planes:'▱',meas:'Σ',display:'◐',view:'ω',cif:'hkl',export:'↗',win:'⧉'};
+$$('.dock [data-open]').forEach(b=>{b.innerHTML=`<i class="gl">${GLY[b.dataset.open]||'·'}</i>`});
+catsEl.forEach(c=>{const s=c.querySelector('h2 svg');if(s)s.outerHTML=`<i class="gl">${GLY[c.dataset.cat]||'·'}</i>`});
+
+/* ---------- windows: α β δ θ ---------- */
+const HOST=window.awbHost||null,WID=Math.random().toString(36).slice(2,9),NAMES=['α','β','δ','θ'];
+/* Desktop build: the licence key lives in a separate file (preload.js) and is
+   handed in by the Electron shell. If index.html is copied out of the packaged
+   app without its matching shell, the key is missing and the app locks down.
+   A standalone browser copy has no shell, so this check is skipped there. */
+if(EVAL&&HOST&&HOST.licenseKey!==LICENSE_KEY){evalKeyBad=true;setTimeout(()=>evalNotice('locked'),400);}
+if(HOST)document.documentElement.setAttribute('data-host','');
+let wname='α',kids=0,lastR='';const pend=[];
+const chan=(()=>{try{return HOST?null:new BroadcastChannel('awb')}catch(e){return null}})();
+function busSend(type,data){const m={awb:1,type,from:WID,data};try{if(HOST)HOST.send(m);else if(chan)chan.postMessage(m)}catch(e){}}
+const rKey=()=>R.flat().map(x=>x.toFixed(4)).join();
+function busRot(){if(!st.link)return;const k=rKey();if(k!==lastR){lastR=k;busSend('rot',{R})}}
+function payloadOf(k){const S=structs[k],moved=!!S.fit||S.T.inv||S.T.t.some(x=>x);
+  return {name:S.name,color:S.color==='dev'?'el':S.color,style:S.style,fmt:S.fmt,cell:moved?null:S.cell,atoms:atoms.filter(a=>a.s===k).map(a=>({el:a.el,label:a.label,p:a.p,U:a.U,aniso:a.aniso}))}}
+function addPayload(p){if(EVAL&&structs.length>=EVAL_MAX_STRUCTS){evalNotice('load');return null}const S=addStruct({atoms:p.atoms,fmt:p.fmt,cell:p.cell},p.name,null);if(p.color&&structs.length===1)S.color=p.color;S.style=p.style||'';needFit=true;refresh();return S}
+function applyInit(d){if(!d)return;if(d.name){wname=d.name;$('#wn').textContent=wname;if(!VIEWER)document.title='mæander · '+wname}
+  if(d.empty){resetAll();needFit=true;refresh();status('Empty window '+wname+' – drop a file or drag a structure here')}
+  if(d.session){try{restore(d.session);status('Scene cloned into window '+wname)}catch(e){status('Could not clone the scene: '+e.message)}}
+  if(d.struct){resetAll();R=mm(rx(-0.9),ry(0.35));addPayload(d.struct);status(d.struct.name+' → window '+wname)}
+  if(d.cat)openCat(d.cat)}
+function busRecv(m){if(!m||!m.awb||m.from===WID)return;
+  if(m.type==='init')applyInit(m.data);
+  else if(m.type==='rot'){if(st.link&&m.data&&m.data.R){R=m.data.R;lastR=rKey();draw()}}
+  else if(m.type==='status')status(m.data);
+  else if(m.type==='file')loadText(m.data.text,m.data.name,!!m.data.add&&atoms.length>0)}
+if(HOST)HOST.on(busRecv);else if(chan)chan.onmessage=e=>busRecv(e.data);
+function openWin(p){if(HOST){HOST.newWindow(p);return}
+  if(framed){status('Extra windows need the desktop app or the standalone file');return}
+  if(kids>=3){status('Maximum of four windows (α β δ θ)');return}
+  const w=window.open(location.href.split('#')[0],'_blank','width=1200,height=820');if(!w){status('The browser blocked the new window');return}
+  kids++;pend.push({w,p:{...p,name:NAMES[kids]}})}
+addEventListener('message',e=>{const m=e.data;if(!m||!m.awb)return;
+  if(m.type==='hello'){const i=pend.findIndex(x=>x.w===e.source);if(i>=0){e.source.postMessage({awb:1,type:'init',from:WID,data:pend[i].p},'*');pend.splice(i,1)}}
+  else busRecv(m)});
+if(!HOST&&window.opener)try{window.opener.postMessage({awb:1,type:'hello',from:WID},'*')}catch(e){}
+$('#wCat').innerHTML=catsEl.filter(c=>c.dataset.cat!=='win').map(c=>`<option value="${c.dataset.cat}">${esc(catName(c))}</option>`).join('');
+$('#wNew').onclick=()=>openWin({empty:true});
+$('#wClone').onclick=()=>openWin(atoms.length?{session:session()}:{empty:true});
+$('#wCloneCat').onclick=()=>openWin({...(atoms.length?{session:session()}:{empty:true}),cat:$('#wCat').value});
+$('#wSend').onclick=()=>tryDo(()=>{const k=+$('#wStruct').value;if(!structs[k])throw Error('no structure loaded');openWin({struct:payloadOf(k)})});
+$('#wTile').onclick=()=>{if(HOST)HOST.tile()};
+/* drag a structure row or the whole scene into another window */
+$('#structs').addEventListener('dragstart',e=>{const row=e.target.closest('[data-s]');if(!row)return;
+  e.dataTransfer.setData('text/plain','AWB1:'+JSON.stringify({wid:WID,kind:'struct',s:payloadOf(+row.dataset.s)}));e.dataTransfer.effectAllowed='copy'});
+$('#dragScene').addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','AWB1:'+JSON.stringify({wid:WID,kind:'scene',s:session()}));e.dataTransfer.effectAllowed='copy'});
+function dropText(t,shift){if(!t)return false;
+  if(t.startsWith('AWB1:')){let j;try{j=JSON.parse(t.slice(5))}catch(e){status('Could not read the dragged item');return true}
+    if(j.wid===WID){status('Drop it into another window');return true}
+    if(j.kind==='scene'){restore(j.s);status('Scene received')}else{if(shift)resetAll();addPayload(j.s);status(`${j.s.name} added`+(structs.length>1?' – overlay it under ≋':''))}
+    return true}
+  if(t.length>20){loadText(t,'dropped text',shift?false:atoms.length>0);return true}return false}
+function drawEmpty(c,W,H){const cx=W/2+30,cy=H/2,u=13;c.strokeStyle='rgba(217,164,65,.5)';c.lineWidth=1.2;c.beginPath();
+  let x=cx-4*u,y=cy+4*u;c.moveTo(x,y);const seg=[[0,-8],[8,0],[0,6],[-6,0],[0,-4],[4,0],[0,2],[-2,0]];for(const [dx,dy] of seg){x+=dx*u;y+=dy*u;c.lineTo(x,y)}c.stroke();
+  c.fillStyle='rgba(233,228,216,.55)';c.font='300 13px "IBM Plex Sans","Segoe UI",sans-serif';c.textAlign='center';c.textBaseline='top';c.fillText('.cif  ·  .xyz  ·  .log  ·  .out  ·  .gjf',cx,cy+4*u+22);
+  c.fillStyle='rgba(141,135,122,.8)';c.fillText('drop · open · or drag a structure from another window',cx,cy+4*u+44)}
+/* ---------- change chart: atom shifts / bond lengths / angles / table parameters ---------- */
+function chartItems(F,maxN){const f=F.fit,src=st.chartSrc,picked=new Set(sel.filter(isAtom)),toB=new Map(f.pairs),L=i=>atoms[i].label,okH=i=>f.incH||atoms[i].el!=='H';let it=[],title;
+  if(src==='atoms'){title='Atom shift after overlay';it=f.pairs.map(([r0,m0])=>({l:L(r0)===L(m0)?L(r0):L(r0)+'→'+L(m0),v:f.devMap.get(m0)||0,t:(f.devMap.get(m0)||0).toFixed(2),at:[r0,m0],g:'s'}))}
+  else if(src==='bonds'){title='Bond-length change';for(const b of bonds){if(b.dash||atoms[b.i].s!==f.refK||!okH(b.i)||!okH(b.j))continue;const i2=toB.get(b.i),j2=toB.get(b.j);if(i2==null||j2==null)continue;
+      const v=norm(sub(atoms[i2].p,atoms[j2].p))-norm(sub(atoms[b.i].p,atoms[b.j].p));it.push({l:L(b.i)+'–'+L(b.j),v,t:(v>=0?'+':'')+v.toFixed(3),at:[b.i,b.j,i2,j2],g:'d',m:{type:'dist',refs:[b.i,b.j]}})}}
+  else if(src==='angles'){title='Angle change';const A=structs[f.refK];for(let c0=A.start;c0<A.start+A.n;c0++){const c2=toB.get(c0);if(c2==null||!okH(c0))continue;const nb=nbr[c0].filter(j=>okH(j)&&toB.has(j));
+      for(let x=0;x<nb.length;x++)for(let y=x+1;y<nb.length;y++){const a0=nb[x],b0=nb[y],v=ang(sub(atoms[toB.get(a0)].p,atoms[c2].p),sub(atoms[toB.get(b0)].p,atoms[c2].p))-ang(sub(atoms[a0].p,atoms[c0].p),sub(atoms[b0].p,atoms[c0].p));
+        it.push({l:L(a0)+'–'+L(c0)+'–'+L(b0),v,t:(v>=0?'+':'')+v.toFixed(1)+'°',at:[a0,c0,b0,toB.get(a0),c2,toB.get(b0)],g:'a',m:{type:'angle',refs:[a0,c0,b0]}})}}}
+  else{title='Parameter change (comparison table)';it=cmpRows().filter(r=>r.dv!=null).map(r=>({l:r.name.replace(/ \[.*$/,''),v:r.dv,t:r.delta,at:atomsOf(r.m),g:r.vals[0].k==='idx'?'i':r.vals[0].u?'d':'a'}))}
+  let pk=picked.size?it.filter(x=>x.at.some(i=>picked.has(i))):[];const usedPick=pk.length>0;
+  if(!usedPick)pk=it.filter(x=>Math.abs(x.v)>=(x.g==='a'?0.05:x.g==='i'?0.005:0.0005)).sort((x,y)=>Math.abs(y.v)-Math.abs(x.v));
+  return {items:pk.slice(0,maxN),title:title+(usedPick?' – picked atoms':' – largest')+` (${F.id} − ${f.ref}${src==='atoms'||src==='bonds'?', Å':''})`,signed:src!=='atoms',f}}
+function chartReserve(){if(st.chartSrc==='off'||!multi()||chirOv||me.on||!structs.some(S=>S.fit&&S.show))return {r:0,b:0};return st.chartPos==='right'?{r:Math.min(314,cv.clientWidth*0.3),b:0}:{r:0,b:st.chartSrc==='atoms'?140:178}}
+function drawChart(c,W,H,IN,exp,white,ink){if(st.chartSrc==='off'||!multi()||chirOv||me.on)return;
+  const F=structs.find(Sx=>Sx.fit&&Sx.show&&structs[Sx.fit.refK]&&structs[Sx.fit.refK].show);if(!F)return;
+  const right=st.chartPos==='right',{items,title,signed,f}=chartItems(F,right?14:10),n=items.length;if(!n)return;
+  const mx={};items.forEach(x=>mx[x.g]=Math.max(mx[x.g]||0,Math.abs(x.v),1e-4));const fr=x=>Math.abs(x.v)/mx[x.g];
+  const col=x=>signed?(x.v>=0?'#e8503f':'#3d8be0'):devHex(x.v/Math.max(f.maxd,1e-6)),Wf=W-IN.l-IN.r;
+  const box=(x0,y0,cw,ch)=>{c.fillStyle=white||exp&&st.transp?'rgba(255,255,255,.88)':'rgba(10,10,12,.78)';c.strokeStyle=white?'rgba(0,0,0,.14)':'rgba(217,164,65,.22)';c.lineWidth=1;c.beginPath();c.roundRect(x0,y0,cw,ch,4);c.fill();c.stroke();
+    c.fillStyle=ink;c.font='600 12px "IBM Plex Sans","Segoe UI",sans-serif';c.textAlign='left';c.textBaseline='top';c.fillText(title,x0+12,y0+8,cw-24)};
+  const axis=white?'rgba(0,0,0,.3)':'rgba(255,255,255,.28)',small='500 10.5px "IBM Plex Sans","Segoe UI",sans-serif';
+  if(right){const cw=Math.min(300,Wf-40),rh=21,ch=38+n*rh,x0=W-IN.r-cw-14,y0=IN.t+Math.max(8,(H-IN.t-IN.b-ch)/2),lw=96,bx=x0+lw+14,bwid=cw-lw-74;box(x0,y0,cw,ch);
+    items.forEach((x,k)=>{const y=y0+32+k*rh,w=fr(x)*(signed?bwid/2:bwid),zx=signed?bx+bwid/2:bx;c.font=small;c.fillStyle=ink;c.textAlign='right';c.textBaseline='middle';c.fillText(x.l,x0+lw+6,y+7,lw);
+      c.fillStyle=col(x);c.beginPath();c.roundRect(x.v>=0||!signed?zx:zx-w,y,Math.max(w,1),14,2);c.fill();c.fillStyle=ink;c.textAlign='left';c.fillText(x.t,bx+bwid+6,y+7)});
+    if(signed){c.strokeStyle=axis;c.beginPath();c.moveTo(bx+bwid/2+.5,y0+28);c.lineTo(bx+bwid/2+.5,y0+ch-6);c.stroke()}return}
+  const slotW=signed?74:62,cw=Math.min(Wf-40,110+n*slotW),ch=signed?166:128,x0=IN.l+(Wf-cw)/2,y0=H-IN.b-ch-(exp?14:46),slot=(cw-70)/n,bw=Math.min(40,slot-14);box(x0,y0,cw,ch);
+  const top=y0+38,bot=y0+ch-26,zero=signed?(top+bot)/2:bot,span=signed?(bot-top)/2-11:bot-top-2;
+  items.forEach((x,k)=>{const h=Math.max(span*fr(x),1),xx=x0+50+k*slot+(slot-bw)/2,up=x.v>=0||!signed;c.fillStyle=col(x);c.beginPath();c.roundRect(xx,up?zero-h:zero,bw,h,2);c.fill();
+    c.fillStyle=ink;c.font=small;c.textAlign='center';c.textBaseline=up?'bottom':'top';c.fillText(x.t,xx+bw/2,up?zero-h-2:zero+h+2);c.textBaseline='top';c.fillText(x.l,xx+bw/2,y0+ch-18,slot-2)});
+  c.strokeStyle=axis;c.beginPath();c.moveTo(x0+44,zero+.5);c.lineTo(x0+cw-12,zero+.5);c.stroke()}
+$('#bChartAdd').onclick=()=>tryDo(()=>{const F=structs.find(Sx=>Sx.fit);if(!F)throw Error('overlay two structures first');const {items}=chartItems(F,24),key=m=>m.type+m.refs.join(',');const have=new Set(meas.map(key));let n=0;
+  for(const x of items)if(x.m&&!have.has(key(x.m))){meas.push({id:++cnt.M,...x.m,show:false,ar:1,auto:true});n++}
+  if(!n)throw Error(st.chartSrc==='bonds'||st.chartSrc==='angles'?'these are already in the table':'switch the chart to bond lengths or angles first');
+  st.match='fit';$('[data-st=match]').value='fit';refresh();status(`${n} chart item${n>1?'s':''} added to the comparison table`)});
+
+/* ---------- keyboard: dock by letters and arrows ---------- */
+const KEYS={f:'structs',s:'select',o:'overlay',a:'map',d:'compare',x:'chir',c:'build',w:'measure',p:'planes',l:'meas',i:'display',v:'view',h:'cif',e:'export',n:'win'};
+{const inv=Object.fromEntries(Object.entries(KEYS).map(([k,v])=>[v,k]));$$('.dock [data-open]').forEach(b=>{const k=inv[b.dataset.open];if(k)b.title+=' · '+k.toUpperCase()})}
+addEventListener('keydown',e=>{if(VIEWER||e.ctrlKey||e.metaKey||e.altKey||$('#modal').classList.contains('on')||$('#palette').classList.contains('on'))return;
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const D=$$('.dock [data-open]'),cur=D.indexOf(document.activeElement);
+  if(e.shiftKey&&e.key.startsWith('Arrow')){const t=rad(15),M={ArrowLeft:ry(-t),ArrowRight:ry(t),ArrowUp:rx(-t),ArrowDown:rx(t)}[e.key];R=orth(mm(M,R));draw();e.preventDefault();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){const on=D.findIndex(b=>b.classList.contains('on')),from=cur>=0?cur:on,nx=(from+(e.key==='ArrowDown'?1:-1)+D.length)%D.length;
+    D[from<0?0:nx].focus();if(catsEl.some(c=>c.classList.contains('open')))openCat(D[from<0?0:nx].dataset.open);e.preventDefault();return}
+  if(e.key==='ArrowRight'&&cur>=0){openCat(D[cur].dataset.open);e.preventDefault();return}
+  if(e.key==='ArrowLeft'&&catsEl.some(c=>c.classList.contains('open'))){closeCats();e.preventDefault();return}
+  const k=KEYS[e.key.toLowerCase()];if(k&&!e.shiftKey&&e.key.length===1){openCat(k,true);const b=$(`.dock [data-open="${k}"]`);if(b)b.focus();e.preventDefault()}});
+
+/* ---------- demos ---------- */
+function tetra(c,away,len,ph=0){const e1=Math.abs(away[2])<0.9?unit(proj([0,0,1],away)):anyPerp(away),e2=cross(away,e1);
+  return [0,120,240].map(t=>add(c,mul(add(mul(away,.334),mul(add(mul(e1,Math.cos(rad(t+ph))),mul(e2,Math.sin(rad(t+ph)))),.943)),len)))}
+function ptGeom(o={}){const {pp=90,dCl=2.36,tilt=14,dCH=1.09,rotMe=0,dPtP=2.28}=o,A=[],at=(el,p)=>(A.push({el,p}),p);
+  const h=rad((pp-90)/2),p1=mul([Math.cos(h),-Math.sin(h),0],dPtP),p2=mul([-Math.sin(h),Math.cos(h),0],dPtP);
+  at('Pt',[0,0,0]);at('P',p1);at('P',p2);at('Cl',[-dCl,0,0]);at('Cl',mul([0,-Math.cos(rad(tilt)),Math.sin(rad(tilt))],dCl));
+  for(const p of [p1,p2])for(const cpos of tetra(p,unit(p),1.82,rotMe)){A.push({el:'C',p:cpos});for(const hh of tetra(cpos,unit(sub(cpos,p)),dCH,rotMe))A.push({el:'H',p:hh})}
+  return A}
+function demoPt(){resetAll();setSt('style','bs');setSt('labS','all');setSt('labels','all');R=mm(rx(-0.9),ry(0.35));addStruct({atoms:ptGeom(),fmt:'idealised geometry'},'cis-PtCl₂(PMe₃)₂ (idealised demo)',null);needFit=true;
+  planes.push({id:'P1',kind:'fit',pts:[0,1,2,3],ref:null,rot:0,show:true,col:PCOL[0]},{id:'P2',kind:'axis',pts:[0,1],ref:2,rot:35,show:false,col:PCOL[1]});cnt.P=2;
+  meas.push({id:1,type:'angle',refs:[1,0,2],show:true,ar:1},{id:2,type:'vp',refs:[0,4],plane:'P1',mode:'elevation',ref:1,show:true,ar:1.6},
+    {id:3,type:'anglein',refs:[1,0,4],plane:'P1',signed:false,show:true,ar:1,flip:true});cnt.M=3;refresh();status('Demo: idealised cis-PtCl₂(PMe₃)₂')}
+function demoFc(){loadText(DEMO_CIF,'ferrocene (synthetic CIF: made-up cell and ADPs)',false);
+  try{const ix=l=>atoms.findIndex(a=>a.label===l),r1=[1,2,3,4,5].map(k=>ix('C'+k)),r2=[1,2,3,4,5].map(k=>ix('C'+k+"'"));if(r2.includes(-1))return;
+    cents.push({id:'Ct1',pts:r1},{id:'Ct2',pts:r2});cnt.C=2;
+    planes.push({id:'P1',kind:'fit',pts:r1,ref:null,rot:0,show:true,col:PCOL[0]},{id:'P2',kind:'fit',pts:r2,ref:null,rot:0,show:true,col:PCOL[1]});cnt.P=2;
+    meas.push({id:1,type:'angle',refs:['Ct1',ix('Fe1'),'Ct2'],show:true,ar:1,lo:[-95,-30]},{id:2,type:'pp',refs:[],plane:'P1',plane2:'P2',show:true,lo:[90,45]},{id:3,type:'dist',refs:[ix('Fe1'),'Ct1'],show:true});cnt.M=3;
+    setSt('labels','nonH');refresh()}catch(e){}}
+function demoCmp(){resetAll();setSt('style','bs');R=mm(rx(-0.9),ry(0.35));
+  addStruct({atoms:ptGeom(),fmt:'synthetic geometry'},'“X-ray-like” geometry (synthetic)',null);
+  const ax=unit([0.2,0.9,-0.4]),B=ptGeom({pp:96,dCl:2.40,tilt:5,dPtP:2.31,rotMe:12}).map(a=>({el:a.el,p:add(rotv(a.p,ax,57),[3.1,-1.4,2.2])}));
+  addStruct({atoms:B,fmt:'synthetic, DFT-like (different P–Pt–P, Pt–Cl, Cl tilt, methyl rotation; moved and rotated)'},'“DFT-like” geometry (synthetic)',null);
+  structs[0].color='el';structs[1].color='#2fb15a';setSt('labS','first');setSt('labels','nonH');
+  planes.push({id:'P1',kind:'fit',pts:[0,1,2,3],ref:null,rot:0,show:false,col:PCOL[0]});cnt.P=1;
+  meas.push({id:1,type:'angle',refs:[1,0,2],show:true,ar:1,lo:[-40,-30]},{id:2,type:'dist',refs:[0,3],show:true},{id:3,type:'dist',refs:[0,1],show:false},{id:4,type:'vp',refs:[0,4],plane:'P1',mode:'elevation',ref:1,show:true,ar:1.4});cnt.M=4;
+  openCat('compare');renderStructs();$('#fMob').value=1;$('#fRef').value=0;$('#fPair').value='label';$('#fH').checked=false;$('#fRef2').checked=false;
+  overlay();st.match='label';$('[data-st=match]').value='label';
+  const f=structs[1].fit;status(`Compare demo (synthetic): B fitted onto A, RMSD ${f.rmsd.toFixed(3)} Å, Max. D ${f.maxd.toFixed(3)} Å over ${f.n} heavy-atom pairs`)}
+function demoChir(){demoChirXYZ(DEMO_POX,'methyl(phenyl)propylphosphine oxide (force-field conformer)','Chirality demo: P-stereogenic phosphine oxide in the standard view (priority 4 pointing away). Try “Chirality GIF”.')}
+function demoSub(){resetAll();setSt('style','bs');R=mm(rx(-0.9),ry(0.35));
+  addStruct({atoms:ptGeom(),fmt:'synthetic geometry'},'Pt complex, M–Cl (synthetic)',null);
+  const B=ptGeom({pp:97,dPtP:2.31,dCl:2.38,rotMe:6});B[0].el='Pd';const o=mul(unit(B[4].p),2.02);B[4]={el:'O',p:o};
+  B.push({el:'H',p:add(o,mul(unit(add(unit(o),[0.9,0,0.4])),0.97))});
+  const ax=unit([0.5,0.3,-0.8]);addStruct({atoms:B.map(a=>({el:a.el,p:add(rotv(a.p,ax,-40),[-2,1.5,0.8])})),fmt:'synthetic: Pt→Pd, Cl5→OH'},'Pd complex, M–OH (synthetic)',null);
+  structs[1].color='#2fb15a';setSt('labS','first');setSt('labels','nonH');
+  openCat('compare');renderStructs();$('#fMob').value=1;$('#fRef').value=0;$('#fPair').value='label';$('#fH').checked=false;$('#fRef2').checked=true;$('#fSub').checked=true;
+  overlay();siteMeas(1);const f=structs[1].fit;status(`Substitution demo (synthetic): RMSD ${f.rmsd.toFixed(3)} Å; changes detected and changed-site measurements added`)}
+$('#bDemo').onchange=e=>{const v=e.target.value;e.target.value='';if(v==='pt')demoPt();if(v==='fc')demoFc();if(v==='cmp')demoCmp();if(v==='sub')demoSub();if(v==='chir')demoChir();if(v==='fcp')demoChirXYZ(DEMO_FCP,'1-chloro-2-methylferrocene (idealised geometry)','Planar chirality demo: viewed from the side opposite Fe (Schlögl). Try “Chirality GIF”.');if(v==='binol')demoChirXYZ(DEMO_BINOL,'BINOL (force-field conformer)','Axial chirality demo: viewed along the C1–C1′ axis. Try “Chirality GIF”.')};
+{const sj=document.getElementById('session');if(sj){try{restore(JSON.parse(sj.textContent));renderVbar();status(VIEWER?'Interactive 3D view – rotate, zoom, change labels and display in the toolbar':'Session restored')}catch(e){status('Could not restore the saved scene: '+e.message);demoSub()}}
+  else if(HOST||window.opener){refresh();status('Drop a file, open one, or pick a demo')}else demoSub()}
+
+}
+</script>
+</body>
+</html>

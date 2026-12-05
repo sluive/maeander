@@ -1,0 +1,78 @@
+mæander Evaluation License, version 1.0
+
+Copyright (c) 2026 lmoor (GitHub: sluive)
+All rights reserved.
+
+This licence applies to the mæander source code, documentation, scripts,
+icon and all other files in this repository, and to any build made from
+them ("the Software"), except the third-party material listed in
+section 5.
+
+1. Grant
+
+   The copyright holder ("the Licensor") grants you a personal,
+   non-exclusive, non-transferable, non-sublicensable, revocable and
+   royalty-free licence to download, install and run the Software solely
+   for the purpose of evaluating and testing it.
+
+2. Restrictions
+
+   Unless the Licensor has given prior written permission, you may not:
+
+   a. copy, distribute, publish, sublicense, lend, rent or otherwise make
+      the Software, or any part of it, available to any third party, in
+      source or binary form, including as an installer, a packaged or
+      bundled build, a hosted web page, or a public fork or mirror;
+   b. modify, adapt, translate, optimize or create derivative works of the
+      Software, or incorporate any part of it into other software;
+   c. sell the Software or any derivative work, or use the Software for
+      commercial purposes, including offering it as a hosted service;
+   d. remove or alter any copyright, licence or provenance notice.
+
+   You may make the copies that installing and running the Software
+   technically requires, and one backup copy. Forking this repository on
+   GitHub only to the extent that GitHub's Terms of Service require is
+   permitted; a fork gives no further rights under this licence.
+
+3. Feedback
+
+   You may report bugs, test results and suggestions to the Licensor. The
+   Licensor may use such feedback without restriction or obligation.
+
+4. Results
+
+   This licence claims no rights in your input structures or in the
+   results that you produce with the Software. The Software is
+   pre-release and intended for testing. Results have not been validated
+   for any particular use.
+
+5. Third-party material
+
+   a. Electron, Chromium, Node.js, electron-builder and the other packages
+      listed in package.json and package-lock.json are governed by their
+      own licences and are not part of the Software.
+   b. The IBM Plex Sans font, loaded from Google Fonts at run time, is
+      governed by the SIL Open Font License 1.1.
+
+6. Termination
+
+   This licence ends automatically if you breach any of its terms, and the
+   Licensor may revoke it at any time by notice to you. When it ends, you
+   must stop using the Software and delete every copy in your possession.
+
+7. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+8. Limitation of liability
+
+   IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OF OR OTHER
+   DEALINGS IN THE SOFTWARE.
+
+For any use beyond this licence, including redistribution, modification or
+commercial use, contact the Licensor for written permission, for example
+through https://github.com/sluive.
